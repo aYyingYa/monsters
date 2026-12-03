@@ -1,4 +1,4 @@
-import type { MonsterType } from "../configs";
+import type { HighlightRuleType, MonsterType } from "../configs";
 
 /**
  * 怪物接口
@@ -62,6 +62,18 @@ export interface AccountRecord {
    * 额外信息（选填）
    */
   extraInfo?: string;
+  /**
+   * 额外信息高亮规则（选填，不填则不高亮）
+   */
+  highlightRule?: HighlightRuleType;
+  /**
+   * 高亮星期（高亮规则为每周指定星期时生效，值为 dayjs 的 day()：0=周日 … 6=周六）
+   */
+  highlightWeekdays?: number[];
+  /**
+   * 最近保存时间戳（高亮窗口锚点，每次保存时刷新）
+   */
+  updatedAt?: number;
 }
 
 /**
@@ -88,6 +100,14 @@ export interface AccountFormValues {
    * 额外信息（选填）
    */
   extraInfo?: string;
+  /**
+   * 额外信息高亮规则（选填，不填则不高亮）
+   */
+  highlightRule?: HighlightRuleType;
+  /**
+   * 高亮星期（高亮规则为每周指定星期时生效，值为 dayjs 的 day()：0=周日 … 6=周六）
+   */
+  highlightWeekdays?: number[];
 }
 
 /**

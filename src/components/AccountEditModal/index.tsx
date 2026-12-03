@@ -1,8 +1,15 @@
 import type { AccountEditModalProps } from "./type";
 import type { AccountFormValues } from "../../types/App";
 import { ACCOUNT_NAME_RULES, ACCOUNT_RULES, PASSWORD_RULES, UID_RULES } from "../../utils/inputRules";
-import { Form, Input, Modal } from "antd";
-import { UID_INPUT_MAX_LENGTH } from "../../configs";
+import { Form, Input, Modal, Select } from "antd";
+import {
+  HIGHLIGHT_RULE_OPTIONS,
+  HIGHLIGHT_RULE_WEEKDAY,
+  HIGHLIGHT_WEEKDAYS_REQUIRED_MESSAGE,
+  type HighlightRuleType,
+  UID_INPUT_MAX_LENGTH,
+  WEEKDAY_OPTIONS,
+} from "../../configs";
 import React, { useEffect } from "react";
 
 // #region 账号编辑弹窗组件
@@ -16,6 +23,14 @@ const AccountEditModal: React.FC<AccountEditModalProps> = (props) => {
   const
     { initialValues, onCancel, onOk, open } = props,
     [form] = Form.useForm<AccountFormValues>(),
+    /** 当前选中的高亮规则（联动控制星期多选的展示） */
+    highlightRuleValue = Form.useWatch("highlightRule", form),
+    /** 切换高亮规则：非每周指定星期时重置已选星期，避免残留脏数据 */
+    handleHighlightRuleChange = (value: HighlightRuleType | undefined): void => {
+      if (value !== HIGHLIGHT_RULE_WEEKDAY) {
+        form.resetFields(["highlightWeekdays"]);
+      }
+    },
     handleOk = (): void => {
       form.validateFields()
         .then((values: AccountFormValues) => {
@@ -39,6 +54,8 @@ const AccountEditModal: React.FC<AccountEditModalProps> = (props) => {
         account: initialValues.account,
         accountName: initialValues.accountName,
         extraInfo: initialValues.extraInfo,
+        highlightRule: initialValues.highlightRule,
+        highlightWeekdays: initialValues.highlightWeekdays,
         password: initialValues.password,
         uid: initialValues.uid,
       });
@@ -99,6 +116,30 @@ const AccountEditModal: React.FC<AccountEditModalProps> = (props) => {
         >
           <Input placeholder="额外信息（选填）" />
         </Form.Item>
+        <Form.Item
+          label="高亮规则"
+          name="highlightRule"
+        >
+          <Select
+            allowClear
+            onChange={handleHighlightRuleChange}
+            options={HIGHLIGHT_RULE_OPTIONS}
+            placeholder="不高亮"
+          />
+        </Form.Item>
+        {highlightRuleValue === HIGHLIGHT_RULE_WEEKDAY && (
+          <Form.Item
+            label="高亮星期"
+            name="highlightWeekdays"
+            rules={[{ message: HIGHLIGHT_WEEKDAYS_REQUIRED_MESSAGE, required: true }]}
+          >
+            <Select
+              mode="multiple"
+              options={WEEKDAY_OPTIONS}
+              placeholder="选择每周高亮的星期（可多选）"
+            />
+          </Form.Item>
+        )}
       </Form>
     </Modal>
   );

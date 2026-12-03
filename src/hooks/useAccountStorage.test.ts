@@ -65,8 +65,8 @@ describe("useAccountStorage", () => {
     await act(async () => {
       await result.current.addAccount(FIRST_ACCOUNT);
     });
-    expect(result.current.accounts).toEqual([FIRST_ACCOUNT]);
-    expect(memoryStore.get(FIRST_STORAGE_KEY)).toEqual(FIRST_ACCOUNT);
+    expect(result.current.accounts).toEqual([{ ...FIRST_ACCOUNT, updatedAt: expect.any(Number) }]);
+    expect(memoryStore.get(FIRST_STORAGE_KEY)).toEqual({ ...FIRST_ACCOUNT, updatedAt: expect.any(Number) });
     expect(memoryStore.get(INDEX_KEY)).toEqual([FIRST_ID]);
   });
 
@@ -81,10 +81,11 @@ describe("useAccountStorage", () => {
     await act(async () => {
       await result.current.updateAccount({ ...FIRST_ACCOUNT, accountName: UPDATED_NAME });
     });
-    expect(result.current.accounts).toEqual([{ ...FIRST_ACCOUNT, accountName: UPDATED_NAME }]);
+    expect(result.current.accounts).toEqual([{ ...FIRST_ACCOUNT, accountName: UPDATED_NAME, updatedAt: expect.any(Number) }]);
     expect(memoryStore.get(FIRST_STORAGE_KEY)).toEqual({
       ...FIRST_ACCOUNT,
       accountName: UPDATED_NAME,
+      updatedAt: expect.any(Number),
     });
     expect(memoryStore.get(INDEX_KEY)).toEqual([FIRST_ID]);
   });
@@ -103,7 +104,7 @@ describe("useAccountStorage", () => {
     await act(async () => {
       await result.current.removeAccount(FIRST_ID);
     });
-    expect(result.current.accounts).toEqual([SECOND_ACCOUNT]);
+    expect(result.current.accounts).toEqual([{ ...SECOND_ACCOUNT, updatedAt: expect.any(Number) }]);
     expect(memoryStore.get(FIRST_STORAGE_KEY)).toBeUndefined();
     expect(memoryStore.get(INDEX_KEY)).toEqual([SECOND_ID]);
   });

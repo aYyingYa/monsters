@@ -48,19 +48,23 @@ const
       [accounts, setAccounts] = useState<AccountRecord[]>([]),
       [loading, setLoading] = useState(true),
       addAccount = useCallback(async (record: AccountRecord): Promise<void> => {
-        setAccounts((prev) => [...prev, record]);
-        await storageService.addAccount(record);
+        // 保存即刷新高亮锚点，保证高亮窗口「从编辑的这天开始算」
+        const recordWithAnchor: AccountRecord = { ...record, updatedAt: Date.now() };
+        setAccounts((prev) => [...prev, recordWithAnchor]);
+        await storageService.addAccount(recordWithAnchor);
       }, []),
       updateAccount = useCallback(async (record: AccountRecord): Promise<void> => {
+        // 保存即刷新高亮锚点，保证高亮窗口「从编辑的这天开始算」
+        const recordWithAnchor: AccountRecord = { ...record, updatedAt: Date.now() };
         setAccounts((prev) =>
           prev.map((item) => {
-            if (item.id === record.id) {
-              return record;
+            if (item.id === recordWithAnchor.id) {
+              return recordWithAnchor;
             }
             return item;
           })
         );
-        await storageService.updateAccount(record);
+        await storageService.updateAccount(recordWithAnchor);
       }, []),
       removeAccount = useCallback(async (id: string): Promise<void> => {
         setAccounts((prev) => prev.filter((item) => item.id !== id));

@@ -1,6 +1,8 @@
 // #region 类型定义
 /** 怪物类型 */
 export type MonsterType = "小怪" | "精英怪";
+/** 额外信息高亮规则类型（today=当天起，tomorrow=次日起，weekday=每周指定星期） */
+export type HighlightRuleType = "today" | "tomorrow" | "weekday";
 // #endregion
 
 // #region 常量
@@ -73,6 +75,22 @@ export const
   GUAJIDI_DUPLICATE_UID_MESSAGE = "uid 已存在，请更换",
   /** 呱唧地页面标题 */
   GUAJIDI_PAGE_TITLE = "呱唧地",
+  /** 高亮规则：当天起（从保存日当天起，每隔 1 天高亮） */
+  HIGHLIGHT_RULE_TODAY = "today",
+  /** 高亮规则：次日起（从保存日次日起，每隔 1 天高亮） */
+  HIGHLIGHT_RULE_TOMORROW = "tomorrow",
+  /** 高亮规则：每周指定星期 */
+  HIGHLIGHT_RULE_WEEKDAY = "weekday",
+  /** 额外信息高亮规则下拉选项 */
+  HIGHLIGHT_RULE_OPTIONS: { label: string; value: HighlightRuleType }[] = [
+    { label: "当天起每隔 1 天", value: HIGHLIGHT_RULE_TODAY },
+    { label: "次日起每隔 1 天", value: HIGHLIGHT_RULE_TOMORROW },
+    { label: "每周指定星期", value: HIGHLIGHT_RULE_WEEKDAY },
+  ],
+  /** 高亮间隔天数（从窗口起始日起，每隔 1 天高亮一次） */
+  HIGHLIGHT_INTERVAL_DAYS = 2,
+  /** 高亮星期必填校验提示 */
+  HIGHLIGHT_WEEKDAYS_REQUIRED_MESSAGE = "请选择高亮星期",
   /** 是否在本世界字段默认值为否 */
   IS_IN_CURRENT_WORLD_DEFAULT = false,
   /** 是否在本世界字段标签 */
@@ -174,6 +192,16 @@ export const
   NO_TIME_RECORD_SUCCESS_MESSAGE = "不计用时记录成功",
   /** Uid输入最大长度（9位数字） */
   UID_INPUT_MAX_LENGTH = 9,
+  /** 高亮星期多选选项（值为 dayjs 的 day()：0=周日，1=周一 … 6=周六） */
+  WEEKDAY_OPTIONS: { label: string; value: number }[] = [
+    { label: "周一", value: 1 },
+    { label: "周二", value: 2 },
+    { label: "周三", value: 3 },
+    { label: "周四", value: 4 },
+    { label: "周五", value: 5 },
+    { label: "周六", value: 6 },
+    { label: "周日", value: 0 },
+  ],
   /** 零值常量 */
   ZERO = 0;
 // #endregion

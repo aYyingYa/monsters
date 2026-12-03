@@ -16,6 +16,7 @@ import { Button, Card, Tooltip, Typography } from "antd";
 import ContextMenu from "../ContextMenu";
 import React, { useState } from "react";
 import { copyText } from "../../utils/clipboard";
+import { isExtraInfoHighlighted } from "../../utils/highlightRule";
 import { maskAccount } from "../../utils/mask";
 import styles from "./index.module.less";
 import useSafeMessage from "../../hooks/useSafeMessage";
@@ -92,18 +93,29 @@ const AccountCard: React.FC<AccountCardProps> = (props) => {
     handleMenuDelete = (): void => {
       onDelete();
       closeMenu();
-    };
+    },
+    /** 额外信息当前是否命中高亮规则 */
+    isExtraHighlighted = isExtraInfoHighlighted({
+      anchorTime: account.updatedAt,
+      highlightRule: account.highlightRule,
+      highlightWeekdays: account.highlightWeekdays,
+    });
 
   // #region 渲染
   let infoExtraNode: React.ReactNode = null;
   if (account.extraInfo?.trim()) {
+    /** 额外信息内容：命中高亮规则时叠加马克笔底色 */
+    let extraContent: React.ReactNode = account.extraInfo;
+    if (isExtraHighlighted) {
+      extraContent = <span className={styles.extraHighlight}>{account.extraInfo}</span>;
+    }
     infoExtraNode = (
       <div className={styles.infoExtra}>
         <Typography.Paragraph
           className={styles.extraText}
           ellipsis={{ rows: 2, tooltip: account.extraInfo }}
         >
-          {account.extraInfo}
+          {extraContent}
         </Typography.Paragraph>
       </div>
     );

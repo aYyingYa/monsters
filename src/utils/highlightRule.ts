@@ -1,5 +1,6 @@
 import dayjs, { type Dayjs } from "dayjs";
 import {
+  DAY_BOUNDARY_HOUR,
   HIGHLIGHT_INTERVAL_DAYS,
   HIGHLIGHT_RULE_TOMORROW,
   HIGHLIGHT_RULE_WEEKDAY,
@@ -38,14 +39,21 @@ const
   /** 次日起规则的窗口起始偏移（天）：保存日次日才进入窗口 */
   NEXT_DAY_WINDOW_OFFSET = 1,
   /**
+   * 将时间对齐到所属高亮判定日的起点：以凌晨 DAY_BOUNDARY_HOUR 点作为一天分割线，
+   * 回拨分界小时后取当天 0 点，使 0 点至分界点前的时间归属于前一天
+   * @param time 时间戳
+   * @returns 高亮判定日起点
+   */
+  getHighlightDayStart = (time: number): Dayjs => dayjs(time).subtract(DAY_BOUNDARY_HOUR, "hour").startOf("day"),
+  /**
    * 判断「每隔 1 天」日期窗口是否命中：从锚点偏移起始日起，每隔 HIGHLIGHT_INTERVAL_DAYS 天高亮一次
    * @param anchorTime 锚点时间戳（最近一次保存时间）
    * @param windowStartOffset 窗口起始偏移（天）
-   * @param nowDay 当前日期（已对齐到当天 0 点）
+   * @param nowDay 当前判定日（已按凌晨分界小时对齐）
    * @returns 是否高亮
    */
   isIntervalWindowHighlighted = (anchorTime: number, windowStartOffset: number, nowDay: Dayjs): boolean => {
-    const dayDiff = nowDay.diff(dayjs(anchorTime).startOf("day"), "day");
+    const dayDiff = nowDay.diff(getHighlightDayStart(anchorTime), "day");
     return dayDiff >= windowStartOffset && (dayDiff - windowStartOffset) % HIGHLIGHT_INTERVAL_DAYS === ZERO;
   },
   /**
@@ -56,11 +64,11 @@ const
   isExtraInfoHighlighted = (context: ExtraInfoHighlightContext): boolean => {
     const
       { anchorTime, highlightRule, highlightWeekdays, now = Date.now() } = context,
-      nowDay = dayjs(now).startOf("day");
+      nowDay = getHighlightDayStart(now);
     if (!highlightRule) {
       return false;
     }
-    // 每周指定星期：不依赖锚点，今天的星期命中所选集合即高亮
+    // 每周指定星期：不依赖锚点，当前判定日的星期命中所选集合即高亮
     if (highlightRule === HIGHLIGHT_RULE_WEEKDAY) {
       return (highlightWeekdays ?? []).includes(nowDay.day());
     }

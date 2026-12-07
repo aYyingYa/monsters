@@ -51,6 +51,8 @@ export const
   CURRENT_WORLD_NO = "否",
   /** 在本世界展示文案 */
   CURRENT_WORLD_YES = "是",
+  /** 高亮判定日分界小时（以凌晨 4 点作为一天分割线，0 点至 4 点前归属于前一天） */
+  DAY_BOUNDARY_HOUR = 4,
   /** 默认怪物数量上限 */
   DEFAULT_MONSTER_COUNT_LIMIT = 2000,
   /** 默认怪物名称 */

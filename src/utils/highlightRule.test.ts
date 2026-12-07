@@ -11,20 +11,30 @@ import { isExtraInfoHighlighted } from "./highlightRule";
 const
   /** 锚点时间：2026-12-03（周四）15:30 本地时间 */
   ANCHOR_TIME = dayjs("2026-12-03 15:30").valueOf(),
+  /** 凌晨锚点时间：2026-12-03 02:00 本地时间（凌晨 4 点分界前，归属于 12-02 判定日） */
+  EARLY_ANCHOR_TIME = dayjs("2026-12-03 02:00").valueOf(),
   /** 周四（dayjs 的 day() 值） */
   THURSDAY = 4,
   /** 周五（dayjs 的 day() 值） */
   FRIDAY = 5,
+  /** 周日（dayjs 的 day() 值） */
+  SUNDAY = 0,
   /**
    * 构造指定日期中午 12:00 的时间戳
    * @param dateText 日期文本（YYYY-MM-DD）
    * @returns 时间戳
    */
-  atNoon = (dateText: string): number => dayjs(`${dateText} 12:00`).valueOf();
+  atNoon = (dateText: string): number => dayjs(`${dateText} 12:00`).valueOf(),
+  /**
+   * 构造指定日期时间的时间戳
+   * @param dateTimeText 日期时间文本（YYYY-MM-DD HH:mm）
+   * @returns 时间戳
+   */
+  atTime = (dateTimeText: string): number => dayjs(dateTimeText).valueOf();
 // #endregion
 
 // #region 测试用例
-describe("isExtraInfoHighlighted", () => {
+describe("isExtraInfoHighlighted date window rules", () => {
   it("returns false when rule is not configured", () => {
     expect(isExtraInfoHighlighted({ anchorTime: ANCHOR_TIME, now: atNoon("2026-12-03") })).toBe(false);
   });
@@ -82,6 +92,26 @@ describe("isExtraInfoHighlighted", () => {
     expect(isExtraInfoHighlighted({ highlightRule: HIGHLIGHT_RULE_TOMORROW, now: atNoon("2026-12-04") })).toBe(false);
   });
 
+  it("treats 4 AM as the day boundary for date window rules", () => {
+    // 锚点在凌晨 4 点前，归属于 12-02 判定日；当天 03:59 仍属同一判定日 → 高亮
+    expect(
+      isExtraInfoHighlighted({ anchorTime: EARLY_ANCHOR_TIME, highlightRule: HIGHLIGHT_RULE_TODAY, now: atTime("2026-12-03 03:59") })
+    ).toBe(true);
+    // 当天 04:00 起进入 12-03 判定日，与锚点判定日相差 1 天 → 不在间隔上
+    expect(
+      isExtraInfoHighlighted({ anchorTime: EARLY_ANCHOR_TIME, highlightRule: HIGHLIGHT_RULE_TODAY, now: atTime("2026-12-03 04:00") })
+    ).toBe(false);
+    // 12-04 03:59 仍属 12-03 判定日 → 不高亮；12-04 04:00 进入 12-04 判定日，相差 2 天 → 高亮
+    expect(
+      isExtraInfoHighlighted({ anchorTime: EARLY_ANCHOR_TIME, highlightRule: HIGHLIGHT_RULE_TODAY, now: atTime("2026-12-04 03:59") })
+    ).toBe(false);
+    expect(
+      isExtraInfoHighlighted({ anchorTime: EARLY_ANCHOR_TIME, highlightRule: HIGHLIGHT_RULE_TODAY, now: atTime("2026-12-04 04:00") })
+    ).toBe(true);
+  });
+});
+
+describe("isExtraInfoHighlighted weekday rule", () => {
   it("highlights on matched weekdays every week for weekday rule", () => {
     expect(
       isExtraInfoHighlighted({ highlightRule: HIGHLIGHT_RULE_WEEKDAY, highlightWeekdays: [THURSDAY], now: atNoon("2026-12-03") })
@@ -109,6 +139,17 @@ describe("isExtraInfoHighlighted", () => {
     ).toBe(false);
     expect(
       isExtraInfoHighlighted({ anchorTime: ANCHOR_TIME, highlightRule: HIGHLIGHT_RULE_WEEKDAY, now: atNoon("2026-12-03") })
+    ).toBe(false);
+  });
+
+  it("treats 4 AM as the day boundary for weekday rule", () => {
+    // 2026-12-07 为周一，凌晨 03:59 仍属周日判定日 → 命中周日高亮
+    expect(
+      isExtraInfoHighlighted({ highlightRule: HIGHLIGHT_RULE_WEEKDAY, highlightWeekdays: [SUNDAY], now: atTime("2026-12-07 03:59") })
+    ).toBe(true);
+    // 04:00 起进入周一判定日 → 不再命中周日
+    expect(
+      isExtraInfoHighlighted({ highlightRule: HIGHLIGHT_RULE_WEEKDAY, highlightWeekdays: [SUNDAY], now: atTime("2026-12-07 04:00") })
     ).toBe(false);
   });
 });

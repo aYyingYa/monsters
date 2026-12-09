@@ -1,0 +1,128 @@
+package storage
+
+import (
+	"testing"
+
+	"monster-wails/internal/types"
+)
+
+// #region 测试构造
+
+// newTestStore 创建临时目录存储
+func newTestStore(t *testing.T) *Store {
+	t.Helper()
+	store, err := NewStore(t.TempDir())
+	if err != nil {
+		t.Fatalf("创建测试存储失败: %v", err)
+	}
+	return store
+}
+
+// sampleMonster 样例怪物记录
+func sampleMonster(id string) types.Monster {
+	return types.Monster{
+		ID: id, Name: "月铁", Count: 30,
+		Type: types.MonsterTypeElite, IsInCurrentWorld: true,
+		Time: 1700000000000, UsedTime: 5000,
+	}
+}
+
+// #endregion
+
+// #region 怪物记录存取测试
+
+func TestStore_MonsterRoundTrip(t *testing.T) {
+	store := newTestStore(t)
+	const date = "2026-12-09"
+	// 空日期读取返回空数组
+	monsters, err := store.LoadMonsters(date)
+	if err != nil || len(monsters) != 0 {
+		t.Errorf("空日期读取 = (%v, %v)，期望空数组", monsters, err)
+	}
+	// 保存后可读回
+	if err := store.SaveMonsters(date, []types.Monster{sampleMonster("a")}); err != nil {
+		t.Fatalf("保存失败: %v", err)
+	}
+	monsters, err = store.LoadMonsters(date)
+	if err != nil || len(monsters) != 1 || monsters[0].ID != "a" {
+		t.Errorf("读取 = (%v, %v)，期望 1 条 id=a", monsters, err)
+	}
+	// 日期进入索引
+	dates, err := store.ListDates()
+	if err != nil || len(dates) != 1 || dates[0] != date {
+		t.Errorf("日期索引 = (%v, %v)，期望 [%s]", dates, err, date)
+	}
+	// 保存空数组：文件删除且移出索引（与 React 版语义一致）
+	if err := store.SaveMonsters(date, []types.Monster{}); err != nil {
+		t.Fatalf("清空保存失败: %v", err)
+	}
+	dates, _ = store.ListDates()
+	if len(dates) != 0 {
+		t.Errorf("清空后日期索引应为空，得到 %v", dates)
+	}
+}
+
+func TestStore_EnsureDateIdempotent(t *testing.T) {
+	store := newTestStore(t)
+	const date = "2026-12-09"
+	for i := 0; i < 2; i++ {
+		if err := store.EnsureDate(date); err != nil {
+			t.Fatalf("EnsureDate 失败: %v", err)
+		}
+	}
+	dates, _ := store.ListDates()
+	if len(dates) != 1 {
+		t.Errorf("重复 EnsureDate 后索引 = %v，期望仅 1 条", dates)
+	}
+}
+
+// #endregion
+
+// #region 历史与账号存取测试
+
+func TestStore_HistoryRoundTrip(t *testing.T) {
+	store := newTestStore(t)
+	// 空状态读取
+	state, err := store.LoadHistory()
+	if err != nil || len(state.NameMonsterMap) != 0 {
+		t.Errorf("空历史读取 = (%+v, %v)", state, err)
+	}
+	// 保存后读回，键序保持
+	state.NameMonsterMap["月铁"] = types.MonsterHistoryRecord{Type: types.MonsterTypeElite, Counts: []string{"30", "26"}}
+	state.NameOrder = []string{"月铁"}
+	state.FormDefaults.NameByType[types.MonsterTypeElite] = "月铁"
+	if err := store.SaveHistory(state); err != nil {
+		t.Fatalf("保存历史失败: %v", err)
+	}
+	loaded, err := store.LoadHistory()
+	if err != nil {
+		t.Fatalf("读取历史失败: %v", err)
+	}
+	if len(loaded.NameOrder) != 1 || loaded.NameOrder[0] != "月铁" {
+		t.Errorf("键序 = %v，期望 [月铁]", loaded.NameOrder)
+	}
+	if loaded.FormDefaults.NameByType[types.MonsterTypeElite] != "月铁" {
+		t.Errorf("级联默认值丢失: %+v", loaded.FormDefaults)
+	}
+}
+
+func TestStore_AccountsRoundTrip(t *testing.T) {
+	store := newTestStore(t)
+	accounts, err := store.ListAccounts()
+	if err != nil || len(accounts) != 0 {
+		t.Errorf("空账号读取 = (%v, %v)", accounts, err)
+	}
+	record := types.AccountRecord{
+		ID: "a1", UID: "123456789", AccountName: "测试",
+		Account: "13812345678", Password: "secret", UpdatedAt: 1700000000000,
+	}
+	if err := store.SaveAccounts([]types.AccountRecord{record}); err != nil {
+		t.Fatalf("保存账号失败: %v", err)
+	}
+	accounts, err = store.ListAccounts()
+	if err != nil || len(accounts) != 1 || accounts[0].UID != "123456789" {
+		t.Errorf("账号读取 = (%v, %v)", accounts, err)
+	}
+}
+
+// #endregion

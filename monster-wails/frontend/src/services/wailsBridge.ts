@@ -1,0 +1,40 @@
+// #region 桥接桶文件（按域拆分，统一从这里导出；测试 mock 本模块即可替换全部桥接）
+export {
+  addAccount,
+  deleteAccount,
+  listAccounts,
+  updateAccount,
+} from "./bridge/accountBridge";
+export {
+  cascadeOnNameSelect,
+  cascadeOnTypeChange,
+  loadHistory,
+  removeCount,
+  removeMonsterRecord,
+  setDefaultCount,
+  setDefaultName,
+  updateCount,
+  updateMonsterRecord,
+} from "./bridge/historyBridge";
+export {
+  confirmTimedRecord,
+  deleteMonster,
+  ensureDate,
+  getGameDate,
+  insertNoTimeRecord,
+  listDates,
+  loadMonsters,
+  updateMonster,
+} from "./bridge/monsterBridge";
+export {
+  copyImage,
+  copyText,
+  getSummary,
+  timerGetState,
+  timerPause,
+  timerReset,
+  timerResume,
+  timerStart,
+  timerStop,
+} from "./bridge/systemBridge";
+// #endregion

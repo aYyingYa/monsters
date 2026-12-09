@@ -1,0 +1,19 @@
+{
+  "$schema": "https://wails.io/schemas/config.v2.json",
+  "name": "monster-wails",
+  "outputfilename": "monster",
+  "frontend:install": "yarn install",
+  "frontend:build": "yarn build",
+  "frontend:dev:watcher": "yarn dev",
+  "frontend:dev:serverUrl": "auto",
+  "author": {
+    "name": "ying"
+  },
+  "info": {
+    "companyName": "ying",
+    "productName": "Monster 怪物计数器",
+    "productVersion": "1.0.0",
+    "copyright": "Copyright (c) 2026 ying",
+    "comments": "本地怪物计数与账号管理桌面应用"
+  }
+}

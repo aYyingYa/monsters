@@ -1,0 +1,29 @@
+import {
+  MILLISECONDS_PER_SECOND,
+  MINUTES_PER_HOUR,
+  SECONDS_PER_MINUTE,
+  TIMER_FRACTION_DIGITS,
+  TIME_PAD_LENGTH,
+  TIME_PAD_STRING,
+  TIME_SEPARATOR,
+} from "../configs";
+
+// #region 时间格式化
+
+/**
+ * 将毫秒时长格式化为 时:分:秒:毫秒
+ * @param elapsedMs 毫秒时长
+ * @returns 格式化后的时间字符串
+ */
+export const formatElapsedTime = (elapsedMs: number): string => {
+  const fractional = elapsedMs % MILLISECONDS_PER_SECOND,
+   parts = [
+    Math.floor(elapsedMs / MILLISECONDS_PER_SECOND / SECONDS_PER_MINUTE / MINUTES_PER_HOUR),
+    Math.floor((elapsedMs / MILLISECONDS_PER_SECOND / SECONDS_PER_MINUTE) % MINUTES_PER_HOUR),
+    Math.floor((elapsedMs / MILLISECONDS_PER_SECOND) % SECONDS_PER_MINUTE),
+  ].map((value) => value.toString().padStart(TIME_PAD_LENGTH, TIME_PAD_STRING));
+
+  return [...parts, fractional.toString().padStart(TIMER_FRACTION_DIGITS, TIME_PAD_STRING)]
+    .join(TIME_SEPARATOR);
+};
+// #endregion

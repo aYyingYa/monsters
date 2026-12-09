@@ -1,0 +1,92 @@
+import type {
+  AccountFormValues,
+  AccountView,
+  CascadeResult,
+  HistoryState,
+  Monster,
+  MonsterFormValues,
+  RecordResult,
+  SummaryFormQuery,
+  SummaryResult,
+  TimerState,
+} from "../../types/App";
+import type { MonsterType } from "../../configs";
+
+// #region 绑定接口声明（与 Go app.go 暴露的方法一一对应）
+
+/**
+ * Wails 注入 window.go.main.App 的绑定方法集
+ */
+interface WailsAppBindings {
+  // 日期与怪物记录
+  GetGameDate: () => Promise<string>;
+  ListDates: () => Promise<string[]>;
+  EnsureDate: (date: string) => Promise<void>;
+  LoadMonsters: (date: string) => Promise<Monster[]>;
+  ConfirmTimedRecord: (date: string, values: MonsterFormValues) => Promise<RecordResult>;
+  InsertNoTimeRecord: (date: string, values: MonsterFormValues) => Promise<RecordResult>;
+  UpdateMonster: (date: string, id: string, values: MonsterFormValues) => Promise<RecordResult>;
+  DeleteMonster: (date: string, id: string) => Promise<void>;
+  // 历史与级联
+  LoadHistory: () => Promise<HistoryState>;
+  SetDefaultName: (monsterType: MonsterType, name: string) => Promise<HistoryState>;
+  SetDefaultCount: (name: string, count: string) => Promise<HistoryState>;
+  UpdateMonsterRecord: (oldName: string, name: string, counts: string[]) => Promise<HistoryState>;
+  RemoveMonsterRecord: (name: string) => Promise<HistoryState>;
+  UpdateCount: (name: string, oldCount: string, newCount: string) => Promise<HistoryState>;
+  RemoveCount: (name: string, count: string) => Promise<HistoryState>;
+  CascadeOnTypeChange: (monsterType: MonsterType) => Promise<CascadeResult>;
+  CascadeOnNameSelect: (name: string) => Promise<CascadeResult>;
+  // 统计摘要
+  GetSummary: (date: string, query: SummaryFormQuery) => Promise<SummaryResult>;
+  // 计时器
+  TimerStart: () => Promise<TimerState>;
+  TimerPause: () => Promise<TimerState>;
+  TimerResume: () => Promise<TimerState>;
+  TimerStop: () => Promise<TimerState>;
+  TimerReset: () => Promise<TimerState>;
+  TimerGetState: () => Promise<TimerState>;
+  // 账号管理
+  ListAccounts: () => Promise<AccountView[]>;
+  AddAccount: (values: AccountFormValues) => Promise<void>;
+  UpdateAccount: (id: string, values: AccountFormValues) => Promise<void>;
+  DeleteAccount: (id: string) => Promise<void>;
+  // 剪贴板
+  CopyText: (text: string) => Promise<boolean>;
+  CopyImage: (pngBase64: string) => Promise<boolean>;
+}
+
+declare global {
+  interface Window {
+    /**
+     * Wails 运行时注入的绑定命名空间（纯浏览器环境不存在）
+     */
+    go?: {
+      main?: {
+        App?: WailsAppBindings;
+      };
+    };
+  }
+}
+
+// #endregion
+
+// #region 桥接访问
+
+/** 桥接不可用错误提示（在纯浏览器中打开时给出明确指引） */
+const BRIDGE_UNAVAILABLE_MESSAGE = "Wails 桥接不可用：请通过 wails dev / wails build 启动应用",
+  /**
+   * 获取绑定方法集，桥接缺失时抛出明确错误
+   * @returns 绑定方法集
+   */
+  getBindings = (): WailsAppBindings => {
+    const bindings = window.go?.main?.App;
+    if (!bindings) {
+      throw new Error(BRIDGE_UNAVAILABLE_MESSAGE);
+    }
+    return bindings;
+  };
+
+export { getBindings };
+export type { WailsAppBindings };
+// #endregion

@@ -22,3 +22,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# monster-wails 构建产物
+monster-wails/build/bin
+monster-wails/frontend/wailsjs

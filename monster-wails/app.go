@@ -1,0 +1,453 @@
+package main
+
+import (
+	"context"
+	"encoding/base64"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/wailsapp/wails/v2/pkg/runtime"
+
+	"monster-wails/internal/domain"
+	"monster-wails/internal/storage"
+	"monster-wails/internal/types"
+)
+
+// #region 提示文案与错误常量
+
+const (
+	// messageTimerConfirm 结束并记录成功提示
+	messageTimerConfirm = "结束并记录成功"
+	// messageNoTimeRecord 不计用时记录成功提示
+	messageNoTimeRecord = "不计用时记录成功"
+	// messageEditSuccess 修改成功提示
+	messageEditSuccess = "修改成功"
+)
+
+// ErrMonsterNotFound 待更新/删除的怪物记录不存在
+var ErrMonsterNotFound = errors.New("怪物记录不存在")
+
+// ErrAccountNotFound 待更新的账号记录不存在
+var ErrAccountNotFound = errors.New("账号记录不存在")
+
+// #endregion
+
+// #region App 结构与构造
+
+// App Wails 绑定层：编排存储与领域逻辑，对前端暴露全部能力
+type App struct {
+	// ctx Wails 运行时上下文
+	ctx context.Context
+	// store JSON 文件存储
+	store *storage.Store
+	// timer 击杀计时器（Go 侧为唯一事实源）
+	timer *domain.Timer
+}
+
+// NewApp 创建应用实例；存储目录不可用时直接 panic（桌面端无法在无持久化下工作）
+func NewApp() *App {
+	store, err := storage.NewStore("")
+	if err != nil {
+		panic(err)
+	}
+	return &App{store: store, timer: domain.NewTimer()}
+}
+
+// startup Wails 启动回调，保存运行时上下文
+func (a *App) startup(ctx context.Context) {
+	a.ctx = ctx
+}
+
+// #endregion
+
+// #region 日期与怪物记录
+
+// GetGameDate 获取当前游戏日期（凌晨 4 点换日，YYYY-MM-DD）
+func (a *App) GetGameDate() string {
+	return domain.GameDateString(time.Now())
+}
+
+// ListDates 列出全部日期文件（升序）
+func (a *App) ListDates() ([]string, error) {
+	return a.store.ListDates()
+}
+
+// EnsureDate 确保日期在索引中存在（不存在时创建空记录）
+func (a *App) EnsureDate(date string) error {
+	return a.store.EnsureDate(date)
+}
+
+// LoadMonsters 读取指定日期的怪物记录
+func (a *App) LoadMonsters(date string) ([]types.Monster, error) {
+	return a.store.LoadMonsters(date)
+}
+
+// appendMonster 追加记录并落库，返回最新历史状态
+func (a *App) appendMonster(date string, values types.MonsterFormValues, usedTime int64) (types.RecordResult, error) {
+	count, err := domain.ValidateMonsterForm(values)
+	if err != nil {
+		return types.RecordResult{}, err
+	}
+	monster := types.Monster{
+		ID:               domain.MustUUID(),
+		Name:             values.Name,
+		Count:            count,
+		Type:             values.Type,
+		IsInCurrentWorld: values.IsInCurrentWorld,
+		Time:             time.Now().UnixMilli(),
+		UsedTime:         usedTime,
+	}
+	monsters, err := a.store.LoadMonsters(date)
+	if err != nil {
+		return types.RecordResult{}, err
+	}
+	if err := a.store.SaveMonsters(date, append(monsters, monster)); err != nil {
+		return types.RecordResult{}, err
+	}
+	history, err := a.saveHistoryEntry(values, count)
+	if err != nil {
+		return types.RecordResult{}, err
+	}
+	return types.RecordResult{Monster: monster, History: history}, nil
+}
+
+// saveHistoryEntry 保存名称/类型/数量历史并落库
+func (a *App) saveHistoryEntry(values types.MonsterFormValues, count int) (types.HistoryState, error) {
+	state, err := a.store.LoadHistory()
+	if err != nil {
+		return types.HistoryState{}, err
+	}
+	next := domain.SaveMonsterHistory(state, values.Name, values.Type, fmt.Sprintf("%d", count))
+	if err := a.store.SaveHistory(next); err != nil {
+		return types.HistoryState{}, err
+	}
+	return next, nil
+}
+
+// ConfirmTimedRecord 结束计时并记录：校验表单 → 停止计时 → 落库
+func (a *App) ConfirmTimedRecord(date string, values types.MonsterFormValues) (types.RecordResult, error) {
+	// 先校验再停计时，避免校验失败丢失计时（与 React 版 stopTimer 时机一致）
+	if _, err := domain.ValidateMonsterForm(values); err != nil {
+		return types.RecordResult{}, err
+	}
+	elapsed := a.timer.Stop().ElapsedMs
+	result, err := a.appendMonster(date, values, elapsed)
+	if err != nil {
+		return types.RecordResult{}, err
+	}
+	result.Message = messageTimerConfirm
+	return result, nil
+}
+
+// InsertNoTimeRecord 不计用时直接插入记录
+func (a *App) InsertNoTimeRecord(date string, values types.MonsterFormValues) (types.RecordResult, error) {
+	result, err := a.appendMonster(date, values, 0)
+	if err != nil {
+		return types.RecordResult{}, err
+	}
+	result.Message = messageNoTimeRecord
+	return result, nil
+}
+
+// UpdateMonster 更新既有怪物记录（保留原时间与用时）
+func (a *App) UpdateMonster(date string, id string, values types.MonsterFormValues) (types.RecordResult, error) {
+	count, err := domain.ValidateMonsterForm(values)
+	if err != nil {
+		return types.RecordResult{}, err
+	}
+	monsters, err := a.store.LoadMonsters(date)
+	if err != nil {
+		return types.RecordResult{}, err
+	}
+	var updated *types.Monster
+	for index, monster := range monsters {
+		if monster.ID != id {
+			continue
+		}
+		monsters[index].Name = values.Name
+		monsters[index].Count = count
+		monsters[index].Type = values.Type
+		monsters[index].IsInCurrentWorld = values.IsInCurrentWorld
+		updated = &monsters[index]
+	}
+	if updated == nil {
+		return types.RecordResult{}, ErrMonsterNotFound
+	}
+	if err := a.store.SaveMonsters(date, monsters); err != nil {
+		return types.RecordResult{}, err
+	}
+	history, err := a.saveHistoryEntry(values, count)
+	if err != nil {
+		return types.RecordResult{}, err
+	}
+	return types.RecordResult{Monster: *updated, History: history, Message: messageEditSuccess}, nil
+}
+
+// DeleteMonster 删除指定怪物记录
+func (a *App) DeleteMonster(date string, id string) error {
+	monsters, err := a.store.LoadMonsters(date)
+	if err != nil {
+		return err
+	}
+	next := make([]types.Monster, 0, len(monsters))
+	for _, monster := range monsters {
+		if monster.ID != id {
+			next = append(next, monster)
+		}
+	}
+	return a.store.SaveMonsters(date, next)
+}
+
+// #endregion
+
+// #region 历史与级联
+
+// LoadHistory 读取历史状态（名称映射 + 键序 + 级联默认值）
+func (a *App) LoadHistory() (types.HistoryState, error) {
+	return a.store.LoadHistory()
+}
+
+// mutateHistory 历史变更通用流程：读取 → 领域变换 → 落库 → 返回新状态
+func (a *App) mutateHistory(mutate func(types.HistoryState) types.HistoryState) (types.HistoryState, error) {
+	state, err := a.store.LoadHistory()
+	if err != nil {
+		return types.HistoryState{}, err
+	}
+	next := mutate(state)
+	if err := a.store.SaveHistory(next); err != nil {
+		return types.HistoryState{}, err
+	}
+	return next, nil
+}
+
+// SetDefaultName 设置指定类型的默认怪物名称
+func (a *App) SetDefaultName(monsterType types.MonsterType, name string) (types.HistoryState, error) {
+	return a.mutateHistory(func(state types.HistoryState) types.HistoryState {
+		return domain.SetDefaultName(state, monsterType, name)
+	})
+}
+
+// SetDefaultCount 设置指定名称的默认怪物数量
+func (a *App) SetDefaultCount(name string, count string) (types.HistoryState, error) {
+	return a.mutateHistory(func(state types.HistoryState) types.HistoryState {
+		return domain.SetDefaultCount(state, name, count)
+	})
+}
+
+// UpdateMonsterRecord 更新名称记录（改名与数量列表整体替换）
+func (a *App) UpdateMonsterRecord(oldName string, name string, counts []string) (types.HistoryState, error) {
+	return a.mutateHistory(func(state types.HistoryState) types.HistoryState {
+		return domain.UpdateMonsterRecord(state, oldName, name, counts)
+	})
+}
+
+// RemoveMonsterRecord 删除名称记录
+func (a *App) RemoveMonsterRecord(name string) (types.HistoryState, error) {
+	return a.mutateHistory(func(state types.HistoryState) types.HistoryState {
+		return domain.RemoveMonsterRecord(state, name)
+	})
+}
+
+// UpdateCount 更新指定名称的某个数量项
+func (a *App) UpdateCount(name string, oldCount string, newCount string) (types.HistoryState, error) {
+	return a.mutateHistory(func(state types.HistoryState) types.HistoryState {
+		return domain.UpdateCount(state, name, oldCount, newCount)
+	})
+}
+
+// RemoveCount 删除指定名称的某个数量项
+func (a *App) RemoveCount(name string, count string) (types.HistoryState, error) {
+	return a.mutateHistory(func(state types.HistoryState) types.HistoryState {
+		return domain.RemoveCount(state, name, count)
+	})
+}
+
+// CascadeOnTypeChange 切换类型后的级联取值（含 toast 文案）
+func (a *App) CascadeOnTypeChange(monsterType types.MonsterType) (types.CascadeResult, error) {
+	state, err := a.store.LoadHistory()
+	if err != nil {
+		return types.CascadeResult{}, err
+	}
+	return domain.CascadeOnTypeChange(state, monsterType), nil
+}
+
+// CascadeOnNameSelect 选中名称后的级联取值（含 toast 文案）
+func (a *App) CascadeOnNameSelect(name string) (types.CascadeResult, error) {
+	state, err := a.store.LoadHistory()
+	if err != nil {
+		return types.CascadeResult{}, err
+	}
+	return domain.CascadeOnNameSelect(state, name), nil
+}
+
+// #endregion
+
+// #region 统计摘要
+
+// GetSummary 构建两张统计卡片的全部展示数据
+func (a *App) GetSummary(date string, query types.SummaryFormQuery) (types.SummaryResult, error) {
+	monsters, err := a.store.LoadMonsters(date)
+	if err != nil {
+		return types.SummaryResult{}, err
+	}
+	return domain.BuildSummary(monsters, query.FormType, query.FormName, query.FormCount), nil
+}
+
+// #endregion
+
+// #region 计时器
+
+// TimerStart 开始计时
+func (a *App) TimerStart() types.TimerState { return a.timer.Start() }
+
+// TimerPause 暂停计时
+func (a *App) TimerPause() types.TimerState { return a.timer.Pause() }
+
+// TimerResume 继续计时
+func (a *App) TimerResume() types.TimerState { return a.timer.Resume() }
+
+// TimerStop 停止计时并返回最终用时
+func (a *App) TimerStop() types.TimerState { return a.timer.Stop() }
+
+// TimerReset 重置计时器（取消记录）
+func (a *App) TimerReset() types.TimerState { return a.timer.Reset() }
+
+// TimerGetState 获取计时器当前状态快照
+func (a *App) TimerGetState() types.TimerState { return a.timer.State() }
+
+// #endregion
+
+// #region 账号管理
+
+// ListAccounts 读取全部账号并构建卡片视图（脱敏 + 高亮判定）
+func (a *App) ListAccounts() ([]types.AccountView, error) {
+	accounts, err := a.store.ListAccounts()
+	if err != nil {
+		return nil, err
+	}
+	now := time.Now()
+	views := make([]types.AccountView, 0, len(accounts))
+	for _, record := range accounts {
+		views = append(views, types.AccountView{
+			Record:           record,
+			MaskedAccount:    domain.MaskAccount(record.Account),
+			ExtraHighlighted: domain.IsExtraInfoHighlighted(record.HighlightRule, record.HighlightWeekdays, record.UpdatedAt, now),
+		})
+	}
+	return views, nil
+}
+
+// validateAccountWithDuplicate 校验账号表单并拦截重复 uid（excludeID 用于编辑时排除自身）
+func (a *App) validateAccountWithDuplicate(values types.AccountFormValues, excludeID string) error {
+	if err := domain.ValidateAccountForm(values); err != nil {
+		return err
+	}
+	accounts, err := a.store.ListAccounts()
+	if err != nil {
+		return err
+	}
+	for _, account := range accounts {
+		if account.UID == values.UID && account.ID != excludeID {
+			return domain.ErrDuplicateUID
+		}
+	}
+	return nil
+}
+
+// AddAccount 新增账号（保存即刷新高亮锚点）
+func (a *App) AddAccount(values types.AccountFormValues) error {
+	if err := a.validateAccountWithDuplicate(values, ""); err != nil {
+		return err
+	}
+	accounts, err := a.store.ListAccounts()
+	if err != nil {
+		return err
+	}
+	record := types.AccountRecord{
+		ID:                domain.MustUUID(),
+		UID:               values.UID,
+		AccountName:       values.AccountName,
+		Account:           values.Account,
+		Password:          values.Password,
+		ExtraInfo:         values.ExtraInfo,
+		HighlightRule:     values.HighlightRule,
+		HighlightWeekdays: values.HighlightWeekdays,
+		UpdatedAt:         time.Now().UnixMilli(),
+	}
+	return a.store.SaveAccounts(append(accounts, record))
+}
+
+// UpdateAccount 更新账号（按 id 覆盖，保存即刷新高亮锚点）
+func (a *App) UpdateAccount(id string, values types.AccountFormValues) error {
+	if err := a.validateAccountWithDuplicate(values, id); err != nil {
+		return err
+	}
+	accounts, err := a.store.ListAccounts()
+	if err != nil {
+		return err
+	}
+	found := false
+	for index, account := range accounts {
+		if account.ID != id {
+			continue
+		}
+		found = true
+		accounts[index] = types.AccountRecord{
+			ID:                id,
+			UID:               values.UID,
+			AccountName:       values.AccountName,
+			Account:           values.Account,
+			Password:          values.Password,
+			ExtraInfo:         values.ExtraInfo,
+			HighlightRule:     values.HighlightRule,
+			HighlightWeekdays: values.HighlightWeekdays,
+			UpdatedAt:         time.Now().UnixMilli(),
+		}
+	}
+	if !found {
+		return ErrAccountNotFound
+	}
+	return a.store.SaveAccounts(accounts)
+}
+
+// DeleteAccount 删除账号
+func (a *App) DeleteAccount(id string) error {
+	accounts, err := a.store.ListAccounts()
+	if err != nil {
+		return err
+	}
+	next := make([]types.AccountRecord, 0, len(accounts))
+	for _, account := range accounts {
+		if account.ID != id {
+			next = append(next, account)
+		}
+	}
+	return a.store.SaveAccounts(next)
+}
+
+// #endregion
+
+// #region 剪贴板
+
+// CopyText 复制文本到系统剪贴板
+func (a *App) CopyText(text string) (bool, error) {
+	if err := runtime.ClipboardSetText(a.ctx, text); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+// CopyImage 复制 PNG 图片（Base64）到系统剪贴板（统计卡片截图用）
+func (a *App) CopyImage(pngBase64 string) (bool, error) {
+	pngBytes, err := base64.StdEncoding.DecodeString(pngBase64)
+	if err != nil {
+		return false, fmt.Errorf("图片数据解码失败: %w", err)
+	}
+	if err := writeImageToClipboard(a.ctx, pngBytes); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+// #endregion

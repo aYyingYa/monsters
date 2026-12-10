@@ -5,7 +5,7 @@ import {
   listDates,
   loadMonsters,
 } from "../services/wailsBridge";
-import { ZERO } from "../configs";
+import { DATA_SYNC_INTERVAL, ZERO } from "../configs";
 import type { Monster } from "../types/App";
 
 // #region 类型定义
@@ -45,6 +45,11 @@ interface UseMonsterStorageResult {
    * @param id 记录id
    */
   removeMonsterLocal: (id: string) => void;
+  /**
+   * 从 Go 侧重新拉取指定日期的记录（快捷键落库后同步界面）
+   * @param date 目标日期
+   */
+  refreshMonsters: (date: string) => Promise<void>;
 }
 
 /**
@@ -151,7 +156,37 @@ const
           }
           return next;
         });
-      }, [activeDate]);
+      }, [activeDate]),
+      /**
+       * 从 Go 侧重新拉取指定日期的记录
+       * @param date 目标日期
+       */
+      refreshMonsters = useCallback(async (date: string): Promise<void> => {
+        const latest = await loadMonsters(date);
+        setMonsterMap((prev) => {
+          const next = new Map(prev);
+          next.set(date, latest);
+          return next;
+        });
+      }, []);
+    // #endregion
+
+    // #region 周期同步当前日期记录（全局快捷键落库后自动刷新表格与统计）
+    useEffect(() => {
+      if (activeDate === "") {
+        return (): void => {
+          // 日期未初始化时无需同步
+        };
+      }
+      const syncId = window.setInterval(() => {
+        refreshMonsters(activeDate).catch((): void => {
+          // 拉取失败等待下次同步
+        });
+      }, DATA_SYNC_INTERVAL);
+      return (): void => {
+        window.clearInterval(syncId);
+      };
+    }, [activeDate, refreshMonsters]);
     // #endregion
 
     // #region 初始化：确保今日日期存在并加载全部日期文件
@@ -181,6 +216,7 @@ const
       appendMonsterLocal,
       availableDates,
       monsters,
+      refreshMonsters,
       removeMonsterLocal,
       selectDate,
       updateMonsterLocal,

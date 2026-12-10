@@ -53,6 +53,8 @@ export const
   CURRENT_WORLD_NO = "否",
   /** 在本世界展示文案 */
   CURRENT_WORLD_YES = "是",
+  /** 浮窗名称左侧「本世界」标签文案 */
+  CURRENT_WORLD_BADGE_TEXT = "本世界",
   /** 高亮判定日分界小时（以凌晨 4 点作为一天分割线，0 点至 4 点前归属于前一天） */
   DAY_BOUNDARY_HOUR = 4,
   /** 默认怪物数量上限 */
@@ -85,6 +87,8 @@ export const
   HIGHLIGHT_RULE_TOMORROW = "tomorrow",
   /** 高亮规则：每周指定星期 */
   HIGHLIGHT_RULE_WEEKDAY = "weekday",
+  /** 键盘事件中的修饰键集合（录制时单独按下需保持录制态） */
+  HOTKEY_MODIFIER_KEYS: ReadonlySet<string> = new Set(["Alt", "Control", "Meta", "Shift"]),
   /** 额外信息高亮规则下拉选项 */
   HIGHLIGHT_RULE_OPTIONS: { label: string; value: HighlightRuleType }[] = [
     { label: "当天起每隔 1 天", value: HIGHLIGHT_RULE_TODAY },
@@ -148,6 +152,10 @@ export const
   TIMER_RESUME_LABEL = "继续",
   /** 计时器开始按钮文案 */
   TIMER_START_LABEL = "开始",
+  /** 数据同步间隔（毫秒）：记录、统计与历史记录周期拉取 */
+  DATA_SYNC_INTERVAL = 1500,
+  /** 计时器状态同步间隔（毫秒）：拉取 Go 侧计时快照 */
+  TIMER_SYNC_INTERVAL = 250,
   /** 计时器刷新间隔（毫秒） */
   TIMER_UPDATE_INTERVAL = MILLISECOND,
   /** 表格时间列格式：时:分:秒 */

@@ -19,6 +19,7 @@ import (
 	"monster-wails/internal/storage"
 	"monster-wails/internal/transfer"
 	"monster-wails/internal/types"
+	"monster-wails/internal/windowutil"
 )
 
 // #region 提示文案与错误常量
@@ -44,6 +45,10 @@ const (
 	messageFloatingDisabled = "浮窗已关闭"
 	// messageFormIncomplete 表单未填完整提示
 	messageFormIncomplete = "请先填写怪物类型、名称与数量"
+	// messageTimerAlreadyRunning 计时运行中重复开始提示
+	messageTimerAlreadyRunning = "计时进行中，请勿重复开始"
+	// messageTimerPausedCannotStart 计时暂停中重复开始提示
+	messageTimerPausedCannotStart = "计时已暂停，请继续或取消记录"
 	// messageTimerStart 开始计时通知文案
 	messageTimerStart = "开始计时"
 	// messageHotkeyPaused 快捷键暂停提示
@@ -104,6 +109,8 @@ type App struct {
 	formSnapshot types.MonsterFormValues
 	// hasSnapshot 表单快照是否有效
 	hasSnapshot bool
+	// activeDate 前端当前选中的游戏日期（快照同步，快捷键结束记录落库日期）
+	activeDate string
 }
 
 // NewApp 创建主进程应用实例；存储目录不可用时直接 panic（桌面端无法在无持久化下工作）
@@ -122,6 +129,7 @@ func newApp(floatingOnly bool) *App {
 	if err != nil {
 		panic(err)
 	}
+	logStartup("storage ready")
 	app := &App{
 		store:        store,
 		timer:        domain.NewTimer(),
@@ -129,12 +137,29 @@ func newApp(floatingOnly bool) *App {
 		stopSync:     make(chan struct{}),
 	}
 	app.settings = app.loadSettings()
-	if !floatingOnly {
-		app.hotkeys = hotkey.New(app.handleHotkeyAction)
-		// 启动注册失败静默（如组合键被占用），设置页保存时会再次注册并报错
-		_ = app.registerHotkeys()
+	logStartup("settings loaded (floatingMode=%v)", app.settings.FloatingMode)
+	// 启动时恢复上次持久化的表单快照与选中日期，消除前端挂载前的快捷键空窗期
+	if runtimeState, err := store.LoadTimerState(); err == nil && runtimeState != nil {
+		if runtimeState.FormSnapshot != nil {
+			app.formSnapshot = *runtimeState.FormSnapshot
+			app.hasSnapshot = true
+		}
+		app.activeDate = runtimeState.ActiveDate
 	}
+	logStartup("timer state restored (hasSnapshot=%v)", app.hasSnapshot)
 	return app
+}
+
+// focusMainWindow 单实例二次启动回调：将已运行的主窗口还原并带到前台
+func (a *App) focusMainWindow() {
+	if a.ctx == nil || a.floatingOnly {
+		return
+	}
+	runtime.WindowUnminimise(a.ctx)
+	runtime.WindowShow(a.ctx)
+	// Windows 下通过短暂切换置顶将已有窗口带到前台
+	runtime.WindowSetAlwaysOnTop(a.ctx, true)
+	runtime.WindowSetAlwaysOnTop(a.ctx, false)
 }
 
 // currentSettings 读取当前设置快照（并发安全）
@@ -206,20 +231,39 @@ func (a *App) notifyLimitIfReached(date string, monsterType types.MonsterType) {
 // startup Wails 启动回调，保存运行时上下文并按进程角色启动服务
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
+	logStartup("OnStartup enter (floating=%v)", a.floatingOnly)
 	if a.floatingOnly {
 		a.startFloatingServices(ctx)
+		logStartup("startFloatingServices done")
 		return
 	}
 	a.startMainServices()
+	logStartup("startMainServices done")
+	// 延迟诊断：若前端因代理/网络拦截未触发 OnDomReady，也能记录主窗口真实状态
+	time.AfterFunc(2*time.Second, func() {
+		logStartup("delayed check (2s): main window state=%s", windowutil.DescribeMainWindow())
+	})
+	// 热键注册移至窗口创建后异步执行并带超时保护，避免阻塞主窗口启动
+	a.hotkeys = hotkey.New(a.handleHotkeyAction)
+	go func() {
+		if err := a.registerHotkeys(); err != nil {
+			logStartup("registerHotkeys err: %v", err)
+			println("启动注册全局快捷键失败:", err.Error())
+			return
+		}
+		logStartup("registerHotkeys ok")
+	}()
 }
 
 // shutdown Wails 关闭回调（兜底停止心跳与浮窗子进程）
 func (a *App) shutdown(ctx context.Context) {
+	logStartup("OnShutdown called")
 	a.stopServices()
 }
 
 // onBeforeClose Wails 窗口关闭前回调，主进程关闭时清理快捷键并联动关闭浮窗
 func (a *App) onBeforeClose(ctx context.Context) bool {
+	logStartup("OnBeforeClose called")
 	a.stopServices()
 	if a.hotkeys != nil {
 		_ = a.hotkeys.Close()
@@ -836,22 +880,27 @@ func (a *App) GetSettings() (types.Settings, error) {
 	return a.currentSettings(), nil
 }
 
-// SaveSettings 校验并保存设置，随后重注册全局快捷键（浮窗坐标与重置标记以 Go 侧最新值为准）
+// SaveSettings 校验并保存设置，随后重注册全局快捷键（注册失败回滚旧配置，避免改键失败导致快捷键全失效）
 func (a *App) SaveSettings(next types.Settings) (types.Settings, error) {
 	validated, err := domain.ValidateSettings(next)
 	if err != nil {
 		return types.Settings{}, err
 	}
 	a.settingsMu.Lock()
-	validated.FloatingX = a.settings.FloatingX
-	validated.FloatingY = a.settings.FloatingY
-	validated.FloatingResetAt = a.settings.FloatingResetAt
+	previous := a.settings
+	validated.FloatingX = previous.FloatingX
+	validated.FloatingY = previous.FloatingY
+	validated.FloatingResetAt = previous.FloatingResetAt
 	a.settings = validated
 	a.settingsMu.Unlock()
-	if err := a.store.SaveSettings(validated); err != nil {
+	if err := a.registerHotkeys(); err != nil {
+		a.settingsMu.Lock()
+		a.settings = previous
+		a.settingsMu.Unlock()
+		_ = a.registerHotkeys()
 		return types.Settings{}, err
 	}
-	if err := a.registerHotkeys(); err != nil {
+	if err := a.store.SaveSettings(validated); err != nil {
 		return types.Settings{}, err
 	}
 	return validated, nil
@@ -886,6 +935,14 @@ func (a *App) GetFormSnapshot() *types.MonsterFormValues {
 	return &values
 }
 
+// SetActiveDate 同步前端当前选中的游戏日期并落盘（快捷键结束记录落库到该日期，重启可恢复）
+func (a *App) SetActiveDate(date string) {
+	a.snapshotMu.Lock()
+	a.activeDate = date
+	a.snapshotMu.Unlock()
+	a.persistTimerState()
+}
+
 // readSnapshot 读取表单快照（未同步时返回失败）
 func (a *App) readSnapshot() (types.MonsterFormValues, bool) {
 	a.snapshotMu.Lock()
@@ -893,8 +950,14 @@ func (a *App) readSnapshot() (types.MonsterFormValues, bool) {
 	return a.formSnapshot, a.hasSnapshot
 }
 
-// startTimerBySnapshot 校验表单快照后开始计时（全局快捷键与浮窗共用）
+// startTimerBySnapshot 校验表单快照后开始计时（全局快捷键与浮窗共用；非空闲状态拒绝重复开始，避免清零已计时长）
 func (a *App) startTimerBySnapshot() (types.TimerState, error) {
+	switch a.timer.State().Mode {
+	case types.TimerModeRunning:
+		return types.TimerState{}, errors.New(messageTimerAlreadyRunning)
+	case types.TimerModePaused:
+		return types.TimerState{}, errors.New(messageTimerPausedCannotStart)
+	}
 	values, ok := a.readSnapshot()
 	if !ok {
 		return types.TimerState{}, errors.New(messageFormIncomplete)
@@ -910,16 +973,22 @@ func (a *App) TimerStartBySnapshot() (types.TimerState, error) {
 	return a.startTimerBySnapshot()
 }
 
-// TimerStopBySnapshot 快照驱动结束并记录（浮窗面板调用，与快捷键结束同路径）
+// TimerStopBySnapshot 快照驱动结束并记录（浮窗面板与快捷键共用，落库到前端选中的日期）
 func (a *App) TimerStopBySnapshot() (types.RecordResult, error) {
 	values, ok := a.readSnapshot()
 	if !ok {
 		return types.RecordResult{}, errors.New(messageFormIncomplete)
 	}
-	return a.ConfirmTimedRecord(domain.GameDateString(time.Now()), values)
+	a.snapshotMu.Lock()
+	date := a.activeDate
+	a.snapshotMu.Unlock()
+	if date == "" {
+		date = domain.GameDateString(time.Now())
+	}
+	return a.ConfirmTimedRecord(date, values)
 }
 
-// handleHotkeyAction 全局快捷键分发（运行于热键管理 goroutine）
+// handleHotkeyAction 全局快捷键分发（运行于热键管理 goroutine；Go 直接执行，主界面经轮询自动联动）
 func (a *App) handleHotkeyAction(actionID uint32) {
 	notifyHotkey := a.currentSettings().NotifyOnHotkey
 	switch actionID {

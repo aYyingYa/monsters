@@ -100,9 +100,10 @@ describe("FloatingPanel", () => {
     vi.mocked(timerGetState).mockResolvedValue(idleState);
   });
 
-  it("纯文字渲染当前名称与数量、计时及两类累计，无标题版本与按钮", async () => {
+  it("纯文字渲染当前名称与数量、计时及两类累计，本世界为是时名称左侧展示标签，无标题版本与按钮", async () => {
     renderPanel();
     expect(await screen.findByText("浊水 × 27")).toBeInTheDocument();
+    expect(screen.getByText("本世界")).toBeInTheDocument();
     expect(screen.getByText("00:00:00")).toBeInTheDocument();
     await waitFor(() => {
       expect(screen.getByText("精英怪 3/400")).toBeInTheDocument();
@@ -110,6 +111,18 @@ describe("FloatingPanel", () => {
     });
     expect(screen.queryByText(/Monster v/u)).not.toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("本世界为否时不展示「本世界」标签", async () => {
+    vi.mocked(getFormSnapshot).mockResolvedValue({
+      count: "27",
+      isInCurrentWorld: false,
+      name: "浊水",
+      type: "精英怪",
+    });
+    renderPanel();
+    expect(await screen.findByText("浊水 × 27")).toBeInTheDocument();
+    expect(screen.queryByText("本世界")).not.toBeInTheDocument();
   });
 
   it("表单快照为空时名称与数量展示占位符", async () => {

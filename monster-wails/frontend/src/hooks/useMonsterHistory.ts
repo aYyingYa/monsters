@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   removeCount as bridgeRemoveCount,
   removeMonsterRecord as bridgeRemoveMonsterRecord,
@@ -13,7 +13,7 @@ import type {
   HistoryState,
   NameMonsterMap,
 } from "../types/App";
-import type { MonsterType } from "../configs";
+import { DATA_SYNC_INTERVAL, type MonsterType } from "../configs";
 
 // #region 类型定义
 /**
@@ -78,6 +78,10 @@ interface UseMonsterHistoryResult {
    * @param count 待删除的数量
    */
   removeCount: (name: string, count: string) => Promise<void>;
+  /**
+   * 从 Go 侧重新拉取历史状态（快捷键落库后同步级联默认值）
+   */
+  refreshHistory: () => Promise<void>;
 }
 // #endregion
 
@@ -153,10 +157,16 @@ const
        */
       removeCount = async (name: string, count: string): Promise<void> => {
         applyHistoryState(await bridgeRemoveCount(name, count));
-      };
+      },
+      /**
+       * 从 Go 侧重新拉取历史状态（快捷键落库后同步级联默认值）
+       */
+      refreshHistory = useCallback(async (): Promise<void> => {
+        setHistoryState(await loadHistory());
+      }, []);
     // #endregion
 
-    // #region 初始化加载
+    // #region 初始化加载与周期同步
     useEffect(() => {
       let isCancelled = false;
       (async (): Promise<void> => {
@@ -171,10 +181,16 @@ const
           setHistoryLoading(false);
         }
       });
+      const syncId = window.setInterval(() => {
+        refreshHistory().catch((): void => {
+          // 拉取失败等待下次同步
+        });
+      }, DATA_SYNC_INTERVAL);
       return (): void => {
         isCancelled = true;
+        window.clearInterval(syncId);
       };
-    }, []);
+    }, [refreshHistory]);
     // #endregion
 
     return {
@@ -183,6 +199,7 @@ const
       historyLoading,
       nameMonsterMap: historyState.nameMonsterMap,
       nameOrder: historyState.nameOrder,
+      refreshHistory,
       removeCount,
       removeMonsterRecord,
       setDefaultCount,

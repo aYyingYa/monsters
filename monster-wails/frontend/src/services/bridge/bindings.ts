@@ -84,6 +84,7 @@ interface WailsAppBindings {
   SetWindowPosition: (posX: number, posY: number) => Promise<void>;
   UpdateFloatingPosition: (posX: number, posY: number) => Promise<void>;
   SetTimerFormSnapshot: (snapshot: MonsterFormValues | null) => Promise<void>;
+  SetActiveDate: (date: string) => Promise<void>;
   GetFormSnapshot: () => Promise<TimerFormSnapshot>;
   TimerStartBySnapshot: () => Promise<TimerState>;
   TimerStopBySnapshot: () => Promise<RecordResult>;

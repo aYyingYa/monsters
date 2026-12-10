@@ -3,7 +3,8 @@
 
 #include <stdbool.h>
 
-void setFloatingClickThrough(bool enabled);
+int setFloatingClickThrough(bool enabled);
 void configureFloatingWindow(void);
+int isFloatingWindowStyleMask(unsigned long styleMask);
 
 #endif

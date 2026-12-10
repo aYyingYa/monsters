@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"syscall"
+	"time"
 	"unsafe"
 )
 
@@ -28,22 +29,27 @@ const (
 
 var (
 	// gwlExStyle 扩展窗口样式索引（运行期变量，避免负常量直接转 uintptr 编译溢出）
-	gwlExStyle                   int32 = -20
-	user32                             = syscall.NewLazyDLL("user32.dll")
-	procEnumWindows                    = user32.NewProc("EnumWindows")
-	procGetWindowThreadProcessId       = user32.NewProc("GetWindowThreadProcessId")
-	procIsWindowVisible                = user32.NewProc("IsWindowVisible")
-	procGetWindowLongPtrW              = user32.NewProc("GetWindowLongPtrW")
-	procSetWindowLongPtrW              = user32.NewProc("SetWindowLongPtrW")
-	procSetWindowPos                   = user32.NewProc("SetWindowPos")
+	gwlExStyle int32 = -20
+	// gwlStyle 窗口样式索引
+	gwlStyle int32 = -16
+	// gwOwner 获取窗口所有者句柄
+	gwOwner                      uintptr = 4
+	user32                               = syscall.NewLazyDLL("user32.dll")
+	procEnumWindows                      = user32.NewProc("EnumWindows")
+	procGetWindow                        = user32.NewProc("GetWindow")
+	procGetWindowThreadProcessId         = user32.NewProc("GetWindowThreadProcessId")
+	procIsWindowVisible                  = user32.NewProc("IsWindowVisible")
+	procGetWindowLongPtrW                = user32.NewProc("GetWindowLongPtrW")
+	procSetWindowLongPtrW                = user32.NewProc("SetWindowLongPtrW")
+	procSetWindowPos                     = user32.NewProc("SetWindowPos")
 )
 
 // #endregion
 
 // #region Windows 浮窗原生能力
 
-// findVisibleWindowHandle 查找当前进程可见主窗口句柄
-func findVisibleWindowHandle() (uintptr, error) {
+// findFloatingWindowHandle 查找当前进程的无主顶层浮窗句柄（OnStartup 阶段窗口尚未 Show 时也可匹配）
+func findFloatingWindowHandle() (uintptr, error) {
 	currentPID := uint32(os.Getpid())
 	var found uintptr
 	callback := syscall.NewCallback(func(hwnd uintptr, _ uintptr) uintptr {
@@ -52,8 +58,9 @@ func findVisibleWindowHandle() (uintptr, error) {
 		if windowPID != currentPID {
 			return 1
 		}
-		visible, _, _ := procIsWindowVisible.Call(hwnd)
-		if visible != 0 {
+		// 排除单实例隐藏消息窗口等无可见样式的辅助窗口
+		owner, _, _ := procGetWindow.Call(hwnd, gwOwner)
+		if owner == 0 {
 			found = hwnd
 			return 0
 		}
@@ -68,7 +75,7 @@ func findVisibleWindowHandle() (uintptr, error) {
 
 // SetClickThrough 设置浮窗鼠标穿透（切换 WS_EX_TRANSPARENT 扩展样式）
 func SetClickThrough(enabled bool) error {
-	hwnd, err := findVisibleWindowHandle()
+	hwnd, err := findFloatingWindowHandle()
 	if err != nil {
 		return err
 	}
@@ -86,7 +93,27 @@ func SetClickThrough(enabled bool) error {
 	return nil
 }
 
-// ConfigureWindow 配置浮窗进程的原生窗口行为（Windows 无需额外配置）
-func ConfigureWindow() {}
+// ConfigureWindow 配置浮窗进程的原生窗口行为（剥除 WS_CAPTION/WS_THICKFRAME 等样式，去除 Windows DWM 外层阴影）
+func ConfigureWindow() {
+	if err := stripFloatingWindowFrame(); err != nil {
+		// OnStartup 阶段窗口可能尚未创建完成，延迟重试一次
+		time.AfterFunc(300*time.Millisecond, func() {
+			_ = stripFloatingWindowFrame()
+		})
+	}
+}
+
+// stripFloatingWindowFrame 将浮窗样式收敛为纯 WS_POPUP 并通知 DWM 刷新非客户区（去除外层阴影）
+func stripFloatingWindowFrame() error {
+	hwnd, err := findFloatingWindowHandle()
+	if err != nil {
+		return err
+	}
+	style, _, _ := procGetWindowLongPtrW.Call(hwnd, uintptr(gwlStyle))
+	_, _, _ = procSetWindowLongPtrW.Call(hwnd, uintptr(gwlStyle), stripWindowFrameStyle(style))
+	flags := swpNoMove | swpNoSize | swpNoZOrder | swpFrameChanged
+	_, _, _ = procSetWindowPos.Call(hwnd, 0, 0, 0, 0, 0, flags)
+	return nil
+}
 
 // #endregion

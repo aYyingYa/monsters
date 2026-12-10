@@ -6,7 +6,7 @@ import {
   timerResume,
   timerStart,
 } from "../services/wailsBridge";
-import { TIMER_UPDATE_INTERVAL, ZERO } from "../configs";
+import { TIMER_SYNC_INTERVAL, TIMER_UPDATE_INTERVAL, ZERO } from "../configs";
 import type { TimerMode, TimerState } from "../types/App";
 
 // #region 类型定义
@@ -109,6 +109,40 @@ const
       },
       // 显示毫秒数（运行中按本地滴答插值）
       elapsedMs = resolveDisplayElapsed(timerState, now);
+    // #endregion
+
+    // #region 周期拉取 Go 侧计时快照（全局快捷键与界面按钮状态双向同步）
+    useEffect(() => {
+      let cancelled = false;
+      const
+        syncFromGo = (): void => {
+          timerGetState()
+            .then((next) => {
+              if (cancelled) {
+                return;
+              }
+              setTimerState((prev) => {
+                if (
+                  prev.mode === next.mode &&
+                  prev.elapsedMs === next.elapsedMs &&
+                  prev.snapshotAt === next.snapshotAt
+                ) {
+                  return prev;
+                }
+                return next;
+              });
+            })
+            .catch((): void => {
+              // 拉取失败等待下次同步
+            });
+        },
+        syncId = window.setInterval(syncFromGo, TIMER_SYNC_INTERVAL);
+      syncFromGo();
+      return (): void => {
+        cancelled = true;
+        window.clearInterval(syncId);
+      };
+    }, []);
     // #endregion
 
     // #region 运行中启动本地插值定时器

@@ -23,6 +23,8 @@ const (
 	heartbeatInterval = 2 * time.Second
 	// floatingWatchInterval 浮窗进程监听主进程心跳与设置变更的间隔
 	floatingWatchInterval = 500 * time.Millisecond
+	// floatingStartupDelay 启动恢复浮窗的延迟（等待主窗口 WebView 初始化完成，避免 Windows 启动竞争）
+	floatingStartupDelay = 300 * time.Millisecond
 	// heartbeatTimeoutMs 主进程心跳超时阈值（超时后浮窗自动退出，避免孤儿窗口）
 	heartbeatTimeoutMs = 6000
 )
@@ -49,9 +51,11 @@ func (a *App) startMainServices() {
 	a.persistTimerState()
 	go a.runHeartbeat()
 	if a.currentSettings().FloatingMode {
-		if err := a.startFloatingWindow(); err != nil {
-			println("恢复浮窗失败:", err.Error())
-		}
+		time.AfterFunc(floatingStartupDelay, func() {
+			if err := a.startFloatingWindow(); err != nil {
+				println("恢复浮窗失败:", err.Error())
+			}
+		})
 	}
 }
 
@@ -68,8 +72,10 @@ func (a *App) startFloatingWindow() error {
 	}
 	cmd := exec.Command(executable, floatingArg)
 	if err := cmd.Start(); err != nil {
+		logStartup("startFloatingWindow err: %v", err)
 		return err
 	}
+	logStartup("startFloatingWindow ok (pid=%d)", cmd.Process.Pid)
 	a.floatingCmd = cmd
 	// 子进程退出后回收句柄并清空引用，允许再次开启
 	go func() {
@@ -122,7 +128,11 @@ func (a *App) persistTimerState() {
 	if values, ok := a.readSnapshot(); ok {
 		state.FormSnapshot = &values
 	}
+	a.snapshotMu.Lock()
+	state.ActiveDate = a.activeDate
+	a.snapshotMu.Unlock()
 	if err := a.store.SaveTimerState(state); err != nil {
+		logStartup("persistTimerState err: %v", err)
 		println("保存计时状态失败:", err.Error())
 	}
 }
@@ -155,12 +165,15 @@ func (a *App) startFloatingServices(ctx context.Context) {
 	} else {
 		runtime.WindowCenter(ctx)
 	}
+	appliedClickThrough := false
 	if settings.FloatingClickThrough {
 		if err := floating.SetClickThrough(true); err != nil {
-			println("应用浮窗鼠标穿透失败:", err.Error())
+			println("应用浮窗鼠标穿透失败（看门狗将重试）:", err.Error())
+		} else {
+			appliedClickThrough = true
 		}
 	}
-	go a.watchMainProcess(ctx, settings.FloatingResetAt, settings.FloatingClickThrough)
+	go a.watchMainProcess(ctx, settings.FloatingResetAt, appliedClickThrough)
 }
 
 // watchMainProcess 监听主进程心跳与浮窗设置变更（重置位置 / 鼠标穿透）
@@ -191,9 +204,11 @@ func (a *App) watchMainProcess(ctx context.Context, lastResetAt int64, lastClick
 				runtime.WindowCenter(ctx)
 			}
 			if next.FloatingClickThrough != lastClickThrough {
-				lastClickThrough = next.FloatingClickThrough
-				if err := floating.SetClickThrough(lastClickThrough); err != nil {
+				// 原生应用成功后才更新缓存，失败时下一拍自动重试
+				if err := floating.SetClickThrough(next.FloatingClickThrough); err != nil {
 					println("切换浮窗鼠标穿透失败:", err.Error())
+				} else {
+					lastClickThrough = next.FloatingClickThrough
 				}
 			}
 		}

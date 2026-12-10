@@ -1,6 +1,9 @@
 package storage
 
 import (
+	"fmt"
+	"path/filepath"
+	"sync"
 	"testing"
 
 	"monster-wails/internal/types"
@@ -152,6 +155,59 @@ func TestStore_TimerStateRoundTrip(t *testing.T) {
 	}
 	if *loaded != saved {
 		t.Errorf("计时状态读回 = %+v，期望 %+v", *loaded, saved)
+	}
+}
+
+// TestStore_TimerStateConcurrentReadWrite 模拟浮窗进程高频读取 timer_state.json 时主进程连续覆写快照
+func TestStore_TimerStateConcurrentReadWrite(t *testing.T) {
+	store := newTestStore(t)
+	statePath := filepath.Join(store.rootDir, timerStateFileName)
+	if err := store.SaveTimerState(types.TimerRuntimeState{ActiveDate: "2026-12-10"}); err != nil {
+		t.Fatalf("初始写入失败: %v", err)
+	}
+	stopCh := make(chan struct{})
+	var readerWG sync.WaitGroup
+	for worker := 0; worker < 4; worker++ {
+		readerWG.Add(1)
+		go func() {
+			defer readerWG.Done()
+			for {
+				select {
+				case <-stopCh:
+					return
+				default:
+					if _, err := readJSON[types.TimerRuntimeState](statePath); err != nil {
+						t.Errorf("并发读取失败: %v", err)
+						return
+					}
+				}
+			}
+		}()
+	}
+	const totalWrites = 50
+	for index := 0; index < totalWrites; index++ {
+		world := index%2 == 0
+		err := store.SaveTimerState(types.TimerRuntimeState{
+			ActiveDate: fmt.Sprintf("2026-12-%02d", index+1),
+			FormSnapshot: &types.MonsterFormValues{
+				Name:             "月铁",
+				Count:            "30",
+				Type:             types.MonsterTypeElite,
+				IsInCurrentWorld: world,
+			},
+		})
+		if err != nil {
+			t.Fatalf("第 %d 次并发覆写失败: %v", index, err)
+		}
+	}
+	close(stopCh)
+	readerWG.Wait()
+	finalState, err := store.LoadTimerState()
+	if err != nil || finalState == nil || finalState.FormSnapshot == nil {
+		t.Fatalf("最终读取失败: (%+v, %v)", finalState, err)
+	}
+	if finalState.ActiveDate != "2026-12-50" || finalState.FormSnapshot.IsInCurrentWorld {
+		t.Errorf("最终状态不一致: %+v", finalState)
 	}
 }
 

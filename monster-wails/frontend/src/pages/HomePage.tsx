@@ -7,7 +7,7 @@ import MonsterTable from "../components/MonsterTable";
 import React, { useEffect } from "react";
 import useMonsterPage from "../hooks/useMonsterPage";
 import styles from "./HomePage.module.less";
-import { DEFAULT_MONSTER_TYPE, TRANSFER_KIND_CHUDI } from "../configs";
+import { FORM_DEFAULT_MONSTER_TYPE, TRANSFER_KIND_CHUDI } from "../configs";
 import type { FormValues } from "../types/App";
 import { setTimerFormSnapshot } from "../services/wailsBridge";
 
@@ -57,16 +57,16 @@ const HomePage: React.FC = () => {
   watchedCount = Form.useWatch("count", form),
   watchedIsInCurrentWorld = Form.useWatch("isInCurrentWorld", form);
 
-  // 表单字段变化时同步快照到 Go 侧（全局快捷键与浮窗名称/数量的数据源）
+  // 表单字段变化时同步快照到 Go 侧（浮窗展示与全局快捷键的数据源）
   useEffect(() => {
     const snapshot: FormValues = {
       count: watchedCount ?? "",
       isInCurrentWorld: watchedIsInCurrentWorld ?? false,
       name: watchedName ?? "",
-      type: watchedType ?? DEFAULT_MONSTER_TYPE,
+      type: watchedType ?? FORM_DEFAULT_MONSTER_TYPE,
     };
     setTimerFormSnapshot(snapshot).catch((): void => {
-      // 快照同步失败不阻塞表单交互，快捷键/浮窗操作时会提示表单未填
+      // 快照同步失败不阻塞表单交互
     });
   }, [watchedType, watchedName, watchedCount, watchedIsInCurrentWorld]);
   // #endregion

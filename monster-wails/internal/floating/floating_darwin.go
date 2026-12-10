@@ -8,17 +8,27 @@ package floating
 */
 import "C"
 
+import "fmt"
+
 // #region macOS 浮窗原生能力
 
-// SetClickThrough 设置浮窗鼠标穿透（开启后鼠标事件直接透传到下层窗口）
+// SetClickThrough 设置浮窗鼠标穿透（开启后鼠标事件直接透传到下层窗口；未匹配到浮窗时返回错误供重试）
 func SetClickThrough(enabled bool) error {
-	C.setFloatingClickThrough(C.bool(enabled))
+	matched := int(C.setFloatingClickThrough(C.bool(enabled)))
+	if matched == 0 {
+		return fmt.Errorf("未找到可设置穿透的无边框浮窗（enabled=%v）", enabled)
+	}
 	return nil
 }
 
-// ConfigureWindow 配置浮窗进程的原生窗口行为（隐藏 Dock 图标、跨空间置顶）
+// ConfigureWindow 配置浮窗进程的原生窗口行为（隐藏 Dock 图标、真透明、跨空间置顶）
 func ConfigureWindow() {
 	C.configureFloatingWindow()
+}
+
+// isFloatingStyleMask 判断原生窗口样式掩码是否为无边框浮窗（不含 Titled 位）
+func isFloatingStyleMask(mask uintptr) bool {
+	return C.isFloatingWindowStyleMask(C.ulong(mask)) == 1
 }
 
 // #endregion

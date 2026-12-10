@@ -18,6 +18,8 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"syscall"
+	"time"
 
 	"monster-wails/internal/types"
 )
@@ -45,6 +47,14 @@ const (
 	filePerm = 0o600
 	// dirPerm 目录权限（仅当前用户可访问）
 	dirPerm = 0o700
+	// renameMaxAttempts 原子替换最大尝试次数（覆盖并发读取与杀软扫描的短暂占用窗口）
+	renameMaxAttempts = 10
+	// renameRetryInterval 原子替换重试间隔
+	renameRetryInterval = 5 * time.Millisecond
+	// winErrSharingViolation Windows ERROR_SHARING_VIOLATION（另一进程以不兼容共享模式打开目标文件）
+	winErrSharingViolation syscall.Errno = 32
+	// winErrLockViolation Windows ERROR_LOCK_VIOLATION（目标文件存在冲突字节锁）
+	winErrLockViolation syscall.Errno = 33
 )
 
 // Store JSON 文件存储。所有写操作先落临时文件再 rename，保证原子性。
@@ -95,7 +105,7 @@ func readJSON[T any](path string) (*T, error) {
 	return &value, nil
 }
 
-// writeJSON 原子写入 JSON 文件（先写临时文件再 rename）
+// writeJSON 原子写入 JSON 文件（先写临时文件再 rename；并发读取占用时退避重试）
 func writeJSON(path string, value any) error {
 	data, err := json.MarshalIndent(value, "", "  ")
 	if err != nil {
@@ -105,10 +115,43 @@ func writeJSON(path string, value any) error {
 	if err := os.WriteFile(tempPath, data, filePerm); err != nil {
 		return fmt.Errorf("写入临时文件失败: %w", err)
 	}
-	if err := os.Rename(tempPath, path); err != nil {
+	if err := renameWithRetry(tempPath, path); err != nil {
+		_ = os.Remove(tempPath)
 		return fmt.Errorf("替换目标文件失败: %w", err)
 	}
 	return nil
+}
+
+// renameWithRetry 原子替换目标文件；Windows 下读取方 os.ReadFile 句柄未携带 FILE_SHARE_DELETE，
+// MoveFileEx(REPLACE_EXISTING) 撞上读取窗口会返回共享/权限冲突，短暂退避等待读取句柄释放
+func renameWithRetry(tempPath, targetPath string) error {
+	var lastErr error
+	for attempt := 0; attempt < renameMaxAttempts; attempt++ {
+		if attempt > 0 {
+			time.Sleep(renameRetryInterval)
+		}
+		err := os.Rename(tempPath, targetPath)
+		if err == nil {
+			return nil
+		}
+		if !isRetryableRenameError(err) {
+			return err
+		}
+		lastErr = err
+	}
+	return lastErr
+}
+
+// isRetryableRenameError 判断替换失败是否为并发占用导致的可重试错误
+func isRetryableRenameError(err error) bool {
+	if errors.Is(err, os.ErrPermission) || errors.Is(err, syscall.EBUSY) {
+		return true
+	}
+	var errno syscall.Errno
+	if errors.As(err, &errno) {
+		return errno == winErrSharingViolation || errno == winErrLockViolation
+	}
+	return false
 }
 
 // #endregion

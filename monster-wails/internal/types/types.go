@@ -256,6 +256,8 @@ type TimerRuntimeState struct {
 	HeartbeatAt int64 `json:"heartbeatAt"`
 	// FormSnapshot 当前表单快照（浮窗展示名称与数量用，nil 表示未同步）
 	FormSnapshot *MonsterFormValues `json:"formSnapshot,omitempty"`
+	// ActiveDate 前端当前选中的游戏日期（快捷键结束记录落库日期）
+	ActiveDate string `json:"activeDate,omitempty"`
 }
 
 // #endregion

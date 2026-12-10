@@ -1,13 +1,19 @@
 package main
 
 import (
+	"context"
 	"embed"
+	"os"
+	"path/filepath"
 
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
 	"github.com/wailsapp/wails/v2/pkg/options/mac"
 	"github.com/wailsapp/wails/v2/pkg/options/windows"
+	"github.com/wailsapp/wails/v2/pkg/runtime"
+
+	"monster-wails/internal/windowutil"
 )
 
 // #region 嵌入前端产物
@@ -28,6 +34,12 @@ const (
 	windowTitle = "Monster 怪物计数器 v" + appVersion
 	// floatingWindowTitle 浮窗进程窗口标题
 	floatingWindowTitle = windowTitle + "（浮窗）"
+	// mainInstanceID 主进程单实例标识
+	mainInstanceID = "com.wails.monster-wails.main"
+	// floatingInstanceID 浮窗进程单实例标识
+	floatingInstanceID = "com.wails.monster-wails.floating"
+	// webviewDataDirName WebView2 用户数据根目录名（主/浮窗进程使用独立子目录，避免 Windows 下目录锁冲突）
+	webviewDataDirName = "monster"
 	// windowWidth 主窗口初始宽度
 	windowWidth = 1100
 	// windowHeight 主窗口初始高度
@@ -66,20 +78,41 @@ func windowOptionsFor(floatingOnly bool) windowOptions {
 	return windowOptions{Title: windowTitle, Width: windowWidth, Height: windowHeight}
 }
 
+// resolveWebviewDataPath 按进程角色返回独立的 WebView2 用户数据目录（防止 Windows 下多进程共用默认目录卡死）
+func resolveWebviewDataPath(floatingOnly bool) string {
+	configDir, err := os.UserConfigDir()
+	if err != nil {
+		return ""
+	}
+	subDir := "webview2-main"
+	if floatingOnly {
+		subDir = "webview2-floating"
+	}
+	return filepath.Join(configDir, webviewDataDirName, subDir)
+}
+
 // #endregion
 
 func main() {
 	floatingOnly := isFloatingProcess()
-	app := NewApp()
+	initStartupLog(floatingOnly)
+	defer logStartupPanic()
+	logStartup("newApp begin")
+	var app *App
 	if floatingOnly {
 		app = NewFloatingApp()
+	} else {
+		app = NewApp()
 	}
+	logStartup("newApp done, before wails.Run (webviewDataPath=%s)", resolveWebviewDataPath(floatingOnly))
 	windowConfig := windowOptionsFor(floatingOnly)
 
 	// 主窗口用深色背景避免启动白闪；浮窗子进程全透明，仅显示纯文字
 	backgroundColour := &options.RGBA{R: 18, G: 18, B: 18, A: 1}
+	instanceID := mainInstanceID
 	if floatingOnly {
 		backgroundColour = &options.RGBA{R: 0, G: 0, B: 0, A: 0}
+		instanceID = floatingInstanceID
 	}
 
 	err := wails.Run(&options.App{
@@ -91,17 +124,40 @@ func main() {
 		BackgroundColour: backgroundColour,
 		AssetServer:      &assetserver.Options{Assets: assets},
 		OnStartup:        app.startup,
-		OnShutdown:       app.shutdown,
-		OnBeforeClose:    app.onBeforeClose,
-		Bind:             []interface{}{app},
+		OnDomReady: func(ctx context.Context) {
+			logStartup("frontend dom ready (floating=%v)", floatingOnly)
+			if !floatingOnly {
+				runtime.WindowCenter(ctx)
+				runtime.WindowShow(ctx)
+				if info, err := windowutil.EnsureMainWindowVisible(); err != nil {
+					logStartup("ensureMainWindowVisible err: %v", err)
+				} else {
+					logStartup("ensureMainWindowVisible: %s", info)
+				}
+				return
+			}
+			logStartup("floating window state: %s", windowutil.DescribeMainWindow())
+		},
+		OnShutdown:    app.shutdown,
+		OnBeforeClose: app.onBeforeClose,
+		Bind:          []interface{}{app},
+		SingleInstanceLock: &options.SingleInstanceLock{
+			UniqueId:               instanceID,
+			OnSecondInstanceLaunch: func(_ options.SecondInstanceData) { app.focusMainWindow() },
+		},
 		Windows: &windows.Options{
-			WebviewIsTransparent: floatingOnly,
+			WebviewIsTransparent:               floatingOnly,
+			WindowIsTranslucent:                floatingOnly,
+			BackdropType:                       windows.None,
+			DisableFramelessWindowDecorations:  floatingOnly,
+			WebviewUserDataPath:                resolveWebviewDataPath(floatingOnly),
 		},
 		Mac: &mac.Options{
 			WebviewIsTransparent: floatingOnly,
 			Appearance:           mac.NSAppearanceNameDarkAqua,
 		},
 	})
+	logStartup("wails.Run returned: err=%v", err)
 	if err != nil {
 		println("应用启动失败:", err.Error())
 	}

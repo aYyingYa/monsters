@@ -68,6 +68,12 @@ export const getSettings = (): Promise<AppSettings> => getBindings().GetSettings
   setTimerFormSnapshot = (snapshot: TimerFormSnapshot): Promise<void> =>
     getBindings().SetTimerFormSnapshot(snapshot),
   /**
+   * 同步当前选中的游戏日期（快捷键结束记录落库到该日期）
+   * @param date 目标日期
+   */
+  setActiveDate = (date: string): Promise<void> =>
+    getBindings().SetActiveDate(date),
+  /**
    * 读取当前表单快照（浮窗展示名称与数量）
    * @returns 表单快照或 null
    */

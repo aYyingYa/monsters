@@ -52,6 +52,7 @@ export {
   getWindowPosition,
   resetFloatingPosition,
   saveSettings,
+  setActiveDate,
   setFloatingClickThrough,
   setFloatingMode,
   setTimerFormSnapshot,

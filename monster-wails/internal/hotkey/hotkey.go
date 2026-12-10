@@ -59,7 +59,7 @@ type modifierDef struct {
 
 // modifierTable 修饰键码表（顺序即规范化输出顺序）
 var modifierTable = map[string]modifierDef{
-	"Ctrl":  {0x0002, 0x0400},
+	"Ctrl":  {0x0002, 0x1000},
 	"Alt":   {0x0001, 0x0800},
 	"Shift": {0x0004, 0x0200},
 	"Meta":  {0x0008, 0x0100},

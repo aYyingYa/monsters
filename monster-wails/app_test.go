@@ -270,6 +270,104 @@ func TestApp_TimerStateSyncToFloating(t *testing.T) {
 	}
 }
 
+func TestApp_StartTimerBySnapshotGuard(t *testing.T) {
+	app := newTestApp(t)
+	values := eliteForm("浊水", "27")
+	app.SetTimerFormSnapshot(&values)
+
+	if _, err := app.startTimerBySnapshot(); err != nil {
+		t.Fatalf("空闲状态开始计时失败: %v", err)
+	}
+	// 运行中重复开始：拒绝且不清零已计时长
+	time.Sleep(15 * time.Millisecond)
+	if _, err := app.startTimerBySnapshot(); err == nil || err.Error() != messageTimerAlreadyRunning {
+		t.Errorf("运行中重复开始 err = %v，期望 %q", err, messageTimerAlreadyRunning)
+	}
+	if got := app.TimerGetState().ElapsedMs; got < 15 {
+		t.Errorf("重复开始后计时时长被清零: %dms", got)
+	}
+
+	app.TimerPause()
+	if _, err := app.startTimerBySnapshot(); err == nil || err.Error() != messageTimerPausedCannotStart {
+		t.Errorf("暂停中重复开始 err = %v，期望 %q", err, messageTimerPausedCannotStart)
+	}
+}
+
+func TestApp_SnapshotRestoreAndActiveDate(t *testing.T) {
+	app := newTestApp(t)
+	values := eliteForm("浊水", "27")
+	app.SetTimerFormSnapshot(&values)
+	app.SetActiveDate("2026-12-09")
+
+	// 模拟重启：同一存储目录新建实例，应直接从磁盘恢复表单快照与选中日期
+	restored := &App{store: app.store, timer: domain.NewTimer()}
+	if runtimeState, err := restored.store.LoadTimerState(); err == nil && runtimeState != nil && runtimeState.FormSnapshot != nil {
+		restored.formSnapshot = *runtimeState.FormSnapshot
+		restored.hasSnapshot = true
+		restored.activeDate = runtimeState.ActiveDate
+	}
+	if !restored.hasSnapshot || restored.formSnapshot.Name != "浊水" {
+		t.Fatalf("重启后未恢复表单快照: (%+v, %v)", restored.formSnapshot, restored.hasSnapshot)
+	}
+	if _, err := restored.TimerStopBySnapshot(); err != nil {
+		t.Fatalf("恢复快照后结束记录失败: %v", err)
+	}
+	monsters, err := restored.store.LoadMonsters("2026-12-09")
+	if err != nil || len(monsters) != 1 || monsters[0].Name != "浊水" || monsters[0].Count != 27 {
+		t.Errorf("快捷键结束应落库到选中日期 2026-12-09，实际 (%+v, %v)", monsters, err)
+	}
+}
+
+// failingHotkeyManager 模拟快捷键被占用导致注册失败的管理器
+type failingHotkeyManager struct {
+	registerCalls int
+}
+
+func (m *failingHotkeyManager) Register(map[uint32]string) error {
+	m.registerCalls++
+	return errors.New("模拟快捷键被占用")
+}
+
+func (m *failingHotkeyManager) Close() error { return nil }
+
+func TestApp_SaveSettingsHotkeyRollback(t *testing.T) {
+	app := newTestApp(t)
+	original := domain.DefaultSettings()
+	if err := app.store.SaveSettings(original); err != nil {
+		t.Fatalf("预置设置失败: %v", err)
+	}
+	app.settings = original
+	manager := &failingHotkeyManager{}
+	app.hotkeys = manager
+
+	next := domain.DefaultSettings()
+	next.Hotkeys[types.HotkeyActionTimerStart] = "Alt+F9"
+	if _, err := app.SaveSettings(next); err == nil {
+		t.Fatal("热键注册失败时 SaveSettings 应返回错误")
+	}
+	if got := app.currentSettings().Hotkeys[types.HotkeyActionTimerStart]; got != "Ctrl+F1" {
+		t.Errorf("注册失败后内存开始快捷键 = %q，期望回滚为 Ctrl+F1", got)
+	}
+	stored, err := app.store.LoadSettings()
+	if err != nil || stored == nil || stored.Hotkeys[types.HotkeyActionTimerStart] != "Ctrl+F1" {
+		t.Errorf("注册失败后磁盘设置不应被污染: (%+v, %v)", stored, err)
+	}
+	if manager.registerCalls != 2 {
+		t.Errorf("应尝试注册新热键并恢复旧热键（共 2 次），实际 %d 次", manager.registerCalls)
+	}
+}
+
+func TestResolveWebviewDataPath(t *testing.T) {
+	mainPath := resolveWebviewDataPath(false)
+	floatingPath := resolveWebviewDataPath(true)
+	if mainPath == "" || floatingPath == "" {
+		t.Fatal("WebView2 数据目录不应为空")
+	}
+	if mainPath == floatingPath {
+		t.Errorf("主进程与浮窗进程的 WebView2 数据目录必须隔离，实际均为 %q", mainPath)
+	}
+}
+
 func TestWindowOptionsFor(t *testing.T) {
 	floatingOptions := windowOptionsFor(true)
 	if floatingOptions.Width != floatingWindowWidth || floatingOptions.Height != 240 {

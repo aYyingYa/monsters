@@ -9,65 +9,25 @@ import {
   TIMER_START_MESSAGE,
   ZERO,
 } from "../configs";
-import type {
-  FormValues,
-  Monster,
-  SummaryResult,
-  TimerMode,
-} from "../types/App";
+import type { FormValues, Monster, SummaryResult } from "../types/App";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Form, type TableProps } from "antd";
 import type { SortOrder } from "antd/es/table/interface";
-import type { FormInstance } from "antd/es/form";
 import {
   cascadeOnTypeChange,
   confirmTimedRecord,
   deleteMonster,
   getSummary,
   insertNoTimeRecord,
+  setActiveDate,
   updateMonster,
 } from "../services/wailsBridge";
+import type { UseMonsterPageResult } from "./useMonsterPage.d";
 import useMonsterHistory from "./useMonsterHistory";
 import useMonsterStorage from "./useMonsterStorage";
 import useMonsterTimer from "./useMonsterTimer";
 import useSafeMessage from "./useSafeMessage";
 import { toErrorMessage } from "../utils/error";
-
-// #region 类型定义
-interface UseMonsterPageResult {
-  activeDate: string;
-  availableDates: string[];
-  editMonster: Monster | null;
-  editModalOpen: boolean;
-  elapsedMs: number;
-  form: FormInstance<FormValues>;
-  formDefaults: ReturnType<typeof useMonsterHistory>["formDefaults"];
-  mode: TimerMode;
-  monsters: Monster[];
-  nameMonsterMap: ReturnType<typeof useMonsterHistory>["nameMonsterMap"];
-  nameOrder: string[];
-  sortInfo: { columnKey: string; order: SortOrder } | null;
-  summary: SummaryResult | null;
-  onCancelEdit: () => void;
-  onCancelRecord: () => Promise<void>;
-  onConfirmRecord: () => Promise<void>;
-  onDeleteMonster: (id: string) => Promise<void>;
-  onEditMonster: (monster: Monster) => void;
-  onInsertNoTimeRecord: () => Promise<void>;
-  onPauseTimer: () => Promise<void>;
-  onRemoveCount: (name: string, count: string) => Promise<void>;
-  onRemoveRecord: (name: string) => Promise<void>;
-  onResumeTimer: () => Promise<void>;
-  onSelectDate: (date: string) => Promise<void>;
-  onSetDefaultCount: (name: string, count: string) => Promise<void>;
-  onSetDefaultName: (type: MonsterType, name: string) => Promise<void>;
-  onStartTimer: () => Promise<void>;
-  onTableChange: TableProps<Monster>["onChange"];
-  onSubmitEdit: (values: FormValues) => Promise<void>;
-  onUpdateCount: (name: string, oldCount: string, newCount: string) => Promise<void>;
-  onUpdateRecord: (oldName: string, name: string, counts: string[]) => Promise<void>;
-}
-// #endregion
 
 // #region 页面数据钩子
 const useMonsterPage = (): UseMonsterPageResult => {
@@ -78,7 +38,8 @@ const useMonsterPage = (): UseMonsterPageResult => {
     monsterStorage = useMonsterStorage(),
     monsterTimer = useMonsterTimer(),
     monsterHistory = useMonsterHistory(),
-    { activeDate, removeMonsterLocal } = monsterStorage,
+    { activeDate, refreshMonsters, removeMonsterLocal } = monsterStorage,
+    { refreshHistory } = monsterHistory,
     [editMonster, setEditMonster] = useState<Monster | null>(null),
     [editModalOpen, setEditModalOpen] = useState(false),
     [sortInfo, setSortInfo] = useState<{ columnKey: string; order: SortOrder } | null>(null),
@@ -87,6 +48,7 @@ const useMonsterPage = (): UseMonsterPageResult => {
     watchedName = Form.useWatch("name", form),
     watchedCount = Form.useWatch("count", form),
     formCascadeInitializedRef = useRef(false),
+    prevTimerModeRef = useRef(monsterTimer.mode),
     /** 空函数：日期未就绪时的 effect 清理与桥接失败的静默兜底共用 */
     noopCleanup = (): void => {
       // 无需任何动作
@@ -175,14 +137,22 @@ const useMonsterPage = (): UseMonsterPageResult => {
       message.success(`${SELECT_DATE_MESSAGE_PREFIX}${date}`);
     },
     handleStartTimer = async (): Promise<void> => {
+      // 状态守卫：仅空闲状态允许开始，避免快捷键已启动后再次点击清零计时
+      if (monsterTimer.mode !== "idle") {
+        return;
+      }
       try {
         await form.validateFields();
       } catch {
         // 校验失败时 Ant Design 会自动展示错误提示
         return;
       }
-      await monsterTimer.startTimer();
-      message.success(TIMER_START_MESSAGE);
+      try {
+        await monsterTimer.startTimer();
+        message.success(TIMER_START_MESSAGE);
+      } catch (error) {
+        message.warning(toErrorMessage(error));
+      }
     },
     handleTableChange: NonNullable<TableProps<Monster>["onChange"]> = (_pagination, _filters, sorter): void => {
       if (Array.isArray(sorter)) {
@@ -230,6 +200,25 @@ const useMonsterPage = (): UseMonsterPageResult => {
       })
       .catch(noopCleanup);
   }, [form, monsterHistory.historyLoading]);
+  // #endregion
+
+  // #region 同步当前选中日期到 Go 侧（快捷键结束记录落库日期与界面一致）
+  useEffect(() => {
+    if (activeDate !== "") {
+      setActiveDate(activeDate).catch(noopCleanup);
+    }
+  }, [activeDate]);
+  // #endregion
+
+  // #region 快捷键结束记录后即时刷新表格与历史（周期同步兜底之外的即时通道）
+  useEffect(() => {
+    const prevMode = prevTimerModeRef.current;
+    prevTimerModeRef.current = monsterTimer.mode;
+    if (prevMode !== "idle" && monsterTimer.mode === "idle" && activeDate !== "") {
+      refreshMonsters(activeDate).catch(noopCleanup);
+      refreshHistory().catch(noopCleanup);
+    }
+  }, [activeDate, monsterTimer.mode, refreshMonsters, refreshHistory]);
   // #endregion
 
   // #region 统计摘要：日期或表单联动字段变化时从 Go 侧重建

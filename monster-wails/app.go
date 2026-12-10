@@ -5,12 +5,14 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"os"
 	"time"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
 	"monster-wails/internal/domain"
 	"monster-wails/internal/storage"
+	"monster-wails/internal/transfer"
 	"monster-wails/internal/types"
 )
 
@@ -23,6 +25,18 @@ const (
 	messageNoTimeRecord = "不计用时记录成功"
 	// messageEditSuccess 修改成功提示
 	messageEditSuccess = "修改成功"
+	// messageTransferExportSuccess 导出成功提示
+	messageTransferExportSuccess = "导出成功"
+	// messageTransferImportSuccess 导入成功提示
+	messageTransferImportSuccess = "导入成功"
+	// messageTransferCanceled 用户取消文件选择提示
+	messageTransferCanceled = "已取消"
+	// transferFileFilterDisplay 导入导出文件对话框过滤显示名
+	transferFileFilterDisplay = "JSON 文件"
+	// transferFileFilterPattern 导入导出文件对话框过滤模式
+	transferFileFilterPattern = "*.json"
+	// exportFilePerm 导出文件权限（仅当前用户可读写）
+	exportFilePerm = 0o600
 )
 
 // ErrMonsterNotFound 待更新/删除的怪物记录不存在
@@ -448,6 +462,169 @@ func (a *App) CopyImage(pngBase64 string) (bool, error) {
 		return false, err
 	}
 	return true, nil
+}
+
+// #endregion
+
+// #region 数据导入导出
+
+// askSavePath 弹出保存文件对话框，返回选择路径（取消时返回空串）
+func (a *App) askSavePath(defaultName string) (string, error) {
+	path, err := runtime.SaveFileDialog(a.ctx, runtime.SaveDialogOptions{
+		DefaultFilename: defaultName,
+		Filters: []runtime.FileFilter{
+			{DisplayName: transferFileFilterDisplay, Pattern: transferFileFilterPattern},
+		},
+	})
+	if err != nil {
+		return "", fmt.Errorf("打开保存对话框失败: %w", err)
+	}
+	return path, nil
+}
+
+// askOpenPath 弹出打开文件对话框，返回选择路径（取消时返回空串）
+func (a *App) askOpenPath() (string, error) {
+	path, err := runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{
+		Filters: []runtime.FileFilter{
+			{DisplayName: transferFileFilterDisplay, Pattern: transferFileFilterPattern},
+		},
+	})
+	if err != nil {
+		return "", fmt.Errorf("打开文件对话框失败: %w", err)
+	}
+	return path, nil
+}
+
+// readTransferFile 读取导入文件内容
+func readTransferFile(path string) ([]byte, error) {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("读取导入文件失败: %w", err)
+	}
+	return raw, nil
+}
+
+// ExportChudiData 导出锄地数据：构建信封 → 保存文件对话框 → 写盘
+func (a *App) ExportChudiData() (string, error) {
+	dates, files, err := a.store.ExportMonsters()
+	if err != nil {
+		return "", err
+	}
+	history, err := a.store.LoadHistory()
+	if err != nil {
+		return "", err
+	}
+	data := types.ChudiTransferData{Dates: dates, Files: files, History: history}
+	payload, err := transfer.MarshalChudi(data, time.Now())
+	if err != nil {
+		return "", err
+	}
+	savePath, err := a.askSavePath(transfer.SuggestFileName(types.TransferKindChudi, time.Now()))
+	if err != nil {
+		return "", err
+	}
+	if savePath == "" {
+		return messageTransferCanceled, nil
+	}
+	if err := os.WriteFile(savePath, payload, exportFilePerm); err != nil {
+		return "", fmt.Errorf("写入导出文件失败: %w", err)
+	}
+	return messageTransferExportSuccess, nil
+}
+
+// PreviewChudiImport 打开文件对话框并解析校验锄地导入文件，返回预览（含数据与概况）
+func (a *App) PreviewChudiImport() (types.ChudiImportPreview, error) {
+	openPath, err := a.askOpenPath()
+	if err != nil {
+		return types.ChudiImportPreview{}, err
+	}
+	if openPath == "" {
+		return types.ChudiImportPreview{Canceled: true}, nil
+	}
+	raw, err := readTransferFile(openPath)
+	if err != nil {
+		return types.ChudiImportPreview{}, err
+	}
+	data, err := transfer.ParseChudi(raw)
+	if err != nil {
+		return types.ChudiImportPreview{}, err
+	}
+	return types.ChudiImportPreview{
+		Data:    data,
+		Summary: transfer.SummarizeChudi(data),
+	}, nil
+}
+
+// ApplyChudiImport 应用锄地导入数据（全量覆盖），数据已经预览接口校验，此处再防御性校验一次
+func (a *App) ApplyChudiImport(data types.ChudiTransferData) (string, error) {
+	if err := transfer.NormalizeChudi(&data); err != nil {
+		return "", err
+	}
+	if err := a.store.ReplaceMonsters(data.Dates, data.Files); err != nil {
+		return "", err
+	}
+	if err := a.store.SaveHistory(data.History); err != nil {
+		return "", err
+	}
+	return messageTransferImportSuccess, nil
+}
+
+// ExportGuajidiData 导出呱唧地数据：构建信封 → 保存文件对话框 → 写盘
+func (a *App) ExportGuajidiData() (string, error) {
+	accounts, err := a.store.ListAccounts()
+	if err != nil {
+		return "", err
+	}
+	data := types.GuajidiTransferData{Accounts: accounts}
+	payload, err := transfer.MarshalGuajidi(data, time.Now())
+	if err != nil {
+		return "", err
+	}
+	savePath, err := a.askSavePath(transfer.SuggestFileName(types.TransferKindGuajidi, time.Now()))
+	if err != nil {
+		return "", err
+	}
+	if savePath == "" {
+		return messageTransferCanceled, nil
+	}
+	if err := os.WriteFile(savePath, payload, exportFilePerm); err != nil {
+		return "", fmt.Errorf("写入导出文件失败: %w", err)
+	}
+	return messageTransferExportSuccess, nil
+}
+
+// PreviewGuajidiImport 打开文件对话框并解析校验呱唧地导入文件，返回预览（含数据与概况）
+func (a *App) PreviewGuajidiImport() (types.GuajidiImportPreview, error) {
+	openPath, err := a.askOpenPath()
+	if err != nil {
+		return types.GuajidiImportPreview{}, err
+	}
+	if openPath == "" {
+		return types.GuajidiImportPreview{Canceled: true}, nil
+	}
+	raw, err := readTransferFile(openPath)
+	if err != nil {
+		return types.GuajidiImportPreview{}, err
+	}
+	data, err := transfer.ParseGuajidi(raw)
+	if err != nil {
+		return types.GuajidiImportPreview{}, err
+	}
+	return types.GuajidiImportPreview{
+		Data:    data,
+		Summary: transfer.SummarizeGuajidi(data),
+	}, nil
+}
+
+// ApplyGuajidiImport 应用呱唧地导入数据（全量覆盖），数据已经预览接口校验，此处再防御性校验一次
+func (a *App) ApplyGuajidiImport(data types.GuajidiTransferData) (string, error) {
+	if err := transfer.NormalizeGuajidi(&data); err != nil {
+		return "", err
+	}
+	if err := a.store.SaveAccounts(data.Accounts); err != nil {
+		return "", err
+	}
+	return messageTransferImportSuccess, nil
 }
 
 // #endregion

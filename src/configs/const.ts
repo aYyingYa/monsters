@@ -3,6 +3,8 @@
 export type MonsterType = "小怪" | "精英怪";
 /** 额外信息高亮规则类型（today=当天起，tomorrow=次日起，weekday=每周指定星期） */
 export type HighlightRuleType = "today" | "tomorrow" | "weekday";
+/** 数据导入导出的数据域类型（chudi=锄地，guajidi=呱唧地） */
+export type TransferKind = "chudi" | "guajidi";
 // #endregion
 
 // #region 常量
@@ -204,6 +206,42 @@ export const
     { label: "周六", value: 6 },
     { label: "周日", value: 0 },
   ],
+  /** 数据导入导出：应用标识（校验文件归属） */
+  TRANSFER_APP_NAME = "monster",
+  /** 数据导入导出：数据域-锄地 */
+  TRANSFER_KIND_CHUDI = "chudi",
+  /** 数据导入导出：数据域-呱唧地 */
+  TRANSFER_KIND_GUAJIDI = "guajidi",
+  /** 数据导入导出：数据域中文标签（文件名与提示文案用） */
+  TRANSFER_KIND_LABELS: Record<TransferKind, string> = { chudi: "锄地", guajidi: "呱唧地" },
+  /** 数据导入导出：格式版本（导入时强校验，当前仅支持 v1） */
+  TRANSFER_FORMAT_VERSION = 1,
+  /** 数据导入导出：JSON 文件扩展名 */
+  TRANSFER_FILE_EXTENSION = ".json",
+  /** 数据导入导出：导出文件名时间戳格式（本地时间） */
+  TRANSFER_FILE_TIMESTAMP_FORMAT = "YYYYMMDD-HHmmss",
+  /** 数据导入导出：导入文件选择框过滤条件 */
+  TRANSFER_IMPORT_ACCEPT = ".json,application/json",
+  /** 数据导入导出：导出按钮文案 */
+  TRANSFER_EXPORT_BUTTON_TEXT = "导出",
+  /** 数据导入导出：导入按钮文案 */
+  TRANSFER_IMPORT_BUTTON_TEXT = "导入",
+  /** 数据导入导出：导出成功提示 */
+  TRANSFER_EXPORT_SUCCESS_MESSAGE = "导出成功",
+  /** 数据导入导出：导入成功提示 */
+  TRANSFER_IMPORT_SUCCESS_MESSAGE = "导入成功",
+  /** 数据导入导出：导出失败提示 */
+  TRANSFER_EXPORT_FAILURE_MESSAGE = "导出失败，请重试",
+  /** 数据导入导出：导入失败提示 */
+  TRANSFER_IMPORT_FAILURE_MESSAGE = "导入失败，请重试",
+  /** 数据导入导出：导入确认弹窗标题 */
+  TRANSFER_IMPORT_CONFIRM_TITLE = "导入将全量覆盖当前数据",
+  /** 数据导入导出：导入确认弹窗补充说明 */
+  TRANSFER_IMPORT_CONFIRM_CONTENT = "此操作不可撤销，建议先导出备份。导入成功后页面将自动刷新。",
+  /** 数据导入导出：导入确认按钮文案 */
+  TRANSFER_IMPORT_CONFIRM_OK_TEXT = "覆盖导入",
+  /** 数据导入导出：导入取消按钮文案 */
+  TRANSFER_IMPORT_CONFIRM_CANCEL_TEXT = "取消",
   /** 零值常量 */
   ZERO = 0;
 // #endregion

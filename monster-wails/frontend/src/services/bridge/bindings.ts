@@ -10,6 +10,12 @@ import type {
   SummaryResult,
   TimerState,
 } from "../../types/App";
+import type {
+  ChudiImportPreview,
+  ChudiTransferData,
+  GuajidiImportPreview,
+  GuajidiTransferData,
+} from "../../types/transfer";
 import type { MonsterType } from "../../configs";
 
 // #region 绑定接口声明（与 Go app.go 暴露的方法一一对应）
@@ -54,6 +60,13 @@ interface WailsAppBindings {
   // 剪贴板
   CopyText: (text: string) => Promise<boolean>;
   CopyImage: (pngBase64: string) => Promise<boolean>;
+  // 数据导入导出
+  ExportChudiData: () => Promise<string>;
+  PreviewChudiImport: () => Promise<ChudiImportPreview>;
+  ApplyChudiImport: (data: ChudiTransferData) => Promise<string>;
+  ExportGuajidiData: () => Promise<string>;
+  PreviewGuajidiImport: () => Promise<GuajidiImportPreview>;
+  ApplyGuajidiImport: (data: GuajidiTransferData) => Promise<string>;
 }
 
 declare global {

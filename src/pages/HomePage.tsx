@@ -2,10 +2,12 @@ import { Divider, Form } from "antd";
 import { FormItems, MonsterCountSummary } from "../components";
 import React from "react";
 import DateFileSelect from "../components/DateFileSelect";
+import DataTransferButtons from "../components/DataTransferButtons";
 import MonsterEditModal from "../components/MonsterEditModal";
 import MonsterTable from "../components/MonsterTable";
 import useMonsterPage from "../hooks/useMonsterPage";
 import styles from "./HomePage.module.less";
+import { TRANSFER_KIND_CHUDI } from "../configs";
 
 // #region 锄地首页组件
 /**
@@ -79,11 +81,14 @@ const HomePage: React.FC = () => {
           />
         </Form>
         <Divider size="middle" />
-        <DateFileSelect
-          activeDate={activeDate}
-          availableDates={availableDates}
-          onSelect={onSelectDate}
-        />
+        <div className={styles.toolbar}>
+          <DateFileSelect
+            activeDate={activeDate}
+            availableDates={availableDates}
+            onSelect={onSelectDate}
+          />
+          <DataTransferButtons kind={TRANSFER_KIND_CHUDI} />
+        </div>
         <MonsterTable
           monsters={monsters}
           onDelete={onDeleteMonster}

@@ -37,4 +37,18 @@ export {
   timerStart,
   timerStop,
 } from "./bridge/systemBridge";
+export {
+  applyChudiImport,
+  applyGuajidiImport,
+  exportChudiData,
+  exportGuajidiData,
+  previewChudiImport,
+  previewGuajidiImport,
+} from "./bridge/transferBridge";
+export type {
+  ChudiImportPreview,
+  ChudiTransferData,
+  GuajidiImportPreview,
+  GuajidiTransferData,
+} from "../types/transfer";
 // #endregion

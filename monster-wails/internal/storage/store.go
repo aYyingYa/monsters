@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"sync"
 
 	"monster-wails/internal/types"
@@ -198,6 +199,74 @@ func (s *Store) EnsureDate(date string) error {
 		return err
 	}
 	return s.saveDates(append(dates, date))
+}
+
+// ExportMonsters 导出全部日期索引与每日记录（供数据导出）
+func (s *Store) ExportMonsters() ([]string, map[string][]types.Monster, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	dates, err := s.readDatesLocked()
+	if err != nil {
+		return nil, nil, err
+	}
+	files := make(map[string][]types.Monster, len(dates))
+	for _, date := range dates {
+		monsters, err := readJSON[[]types.Monster](s.monsterFilePath(date))
+		if err != nil {
+			return nil, nil, err
+		}
+		if monsters == nil {
+			files[date] = []types.Monster{}
+			continue
+		}
+		files[date] = *monsters
+	}
+	return dates, files, nil
+}
+
+// ReplaceMonsters 全量覆盖怪物数据：清理多余日期文件，写入全部记录并重建索引
+func (s *Store) ReplaceMonsters(dates []string, files map[string][]types.Monster) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	keep := make(map[string]struct{}, len(dates))
+	for _, date := range dates {
+		keep[date] = struct{}{}
+	}
+	if err := s.removeStaleMonsterFiles(keep); err != nil {
+		return err
+	}
+	for _, date := range dates {
+		monsters := files[date]
+		if monsters == nil {
+			monsters = []types.Monster{}
+		}
+		if err := writeJSON(s.monsterFilePath(date), monsters); err != nil {
+			return err
+		}
+	}
+	return s.saveDates(dates)
+}
+
+// removeStaleMonsterFiles 删除不在保留集合内的日期文件
+func (s *Store) removeStaleMonsterFiles(keep map[string]struct{}) error {
+	entries, err := os.ReadDir(s.rootDir)
+	if err != nil {
+		return fmt.Errorf("读取存储目录失败: %w", err)
+	}
+	for _, entry := range entries {
+		name := entry.Name()
+		if !strings.HasPrefix(name, monsterFilePrefix) || !strings.HasSuffix(name, jsonFileExt) {
+			continue
+		}
+		date := strings.TrimSuffix(strings.TrimPrefix(name, monsterFilePrefix), jsonFileExt)
+		if _, ok := keep[date]; ok {
+			continue
+		}
+		if err := os.Remove(filepath.Join(s.rootDir, name)); err != nil {
+			return fmt.Errorf("删除过期日期文件失败: %w", err)
+		}
+	}
+	return nil
 }
 
 // readDatesLocked 持锁状态下读取日期索引

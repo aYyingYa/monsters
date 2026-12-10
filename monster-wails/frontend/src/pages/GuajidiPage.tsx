@@ -6,11 +6,13 @@ import {
   GUAJIDI_ADD_SUCCESS_MESSAGE,
   GUAJIDI_EMPTY_DESCRIPTION,
   GUAJIDI_PAGE_TITLE,
+  TRANSFER_KIND_GUAJIDI,
   ZERO,
 } from "../configs";
-import { Button, Empty, Spin, Typography } from "antd";
+import { Button, Empty, Space, Spin, Typography } from "antd";
 import AccountCard from "../components/AccountCard";
 import AccountEditModal from "../components/AccountEditModal";
+import DataTransferButtons from "../components/DataTransferButtons";
 import { PlusOutlined } from "@ant-design/icons";
 import React, { useState } from "react";
 import useAccountStorage from "../hooks/useAccountStorage";
@@ -110,13 +112,16 @@ const GuajidiPage: React.FC = () => {
         >
           {GUAJIDI_PAGE_TITLE}
         </Typography.Title>
-        <Button
-          icon={<PlusOutlined />}
-          onClick={handleOpenAdd}
-          type="primary"
-        >
-          {GUAJIDI_ADD_BUTTON_TEXT}
-        </Button>
+        <Space>
+          <DataTransferButtons kind={TRANSFER_KIND_GUAJIDI} />
+          <Button
+            icon={<PlusOutlined />}
+            onClick={handleOpenAdd}
+            type="primary"
+          >
+            {GUAJIDI_ADD_BUTTON_TEXT}
+          </Button>
+        </Space>
       </div>
       {renderContent()}
       <AccountEditModal

@@ -71,6 +71,13 @@ func TestMergeSettings(t *testing.T) {
 	if merged = MergeSettings(stored); merged.NotifyDurationMs != 1500 {
 		t.Errorf("合并后通知时长 = %d，期望 1500", merged.NotifyDurationMs)
 	}
+	// 旧版未记录 HasFloatingPosition 但存过副屏负坐标时，仍应识别为已定位
+	stored.HasFloatingPosition = false
+	stored.FloatingX = -1920
+	stored.FloatingY = 240
+	if merged = MergeSettings(stored); !merged.HasFloatingPosition {
+		t.Errorf("旧版负坐标 (%d, %d) 应识别为已记录位置", stored.FloatingX, stored.FloatingY)
+	}
 }
 
 // #endregion

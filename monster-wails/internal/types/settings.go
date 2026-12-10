@@ -38,6 +38,8 @@ type Settings struct {
 	FloatingX int `json:"floatingX"`
 	// FloatingY 浮窗窗口左上角 Y 坐标（未设置时 -1 表示使用默认居中）
 	FloatingY int `json:"floatingY"`
+	// HasFloatingPosition 是否已记录浮窗位置（区分副屏负坐标与未设置）
+	HasFloatingPosition bool `json:"hasFloatingPosition"`
 	// FloatingResetAt 浮窗位置重置时间戳（浮窗进程据此重新居中）
 	FloatingResetAt int64 `json:"floatingResetAt"`
 }

@@ -225,11 +225,39 @@ func TestApp_FloatingPositionAndSettings(t *testing.T) {
 		t.Fatalf("ResetFloatingPosition 失败: %v", err)
 	}
 	stored, _ = app.store.LoadSettings()
-	if stored.FloatingX != -1 || stored.FloatingY != -1 || stored.FloatingResetAt <= 0 {
-		t.Errorf("重置后浮窗设置 = (%d, %d, %d)，期望 (-1, -1, >0)", stored.FloatingX, stored.FloatingY, stored.FloatingResetAt)
+	if stored.FloatingX != -1 || stored.FloatingY != -1 || stored.FloatingResetAt <= 0 || stored.HasFloatingPosition {
+		t.Errorf("重置后浮窗设置 = (hasPos=%v, %d, %d, %d)，期望 (false, -1, -1, >0)", stored.HasFloatingPosition, stored.FloatingX, stored.FloatingY, stored.FloatingResetAt)
 	}
 	if !stored.FloatingClickThrough {
 		t.Errorf("重置位置不应改变鼠标穿透开关")
+	}
+}
+
+func TestApp_FloatingPositionNotOverwrittenByMainProcess(t *testing.T) {
+	mainApp := newTestApp(t)
+	mainApp.settings = domain.DefaultSettings()
+	if err := mainApp.store.SaveSettings(mainApp.settings); err != nil {
+		t.Fatalf("初始化设置失败: %v", err)
+	}
+	// 浮窗进程启动后拖动到主屏左侧副屏（负坐标）
+	floatingApp := &App{store: mainApp.store, timer: domain.NewTimer(), floatingOnly: true}
+	floatingApp.settings = mainApp.currentSettings()
+	if err := floatingApp.UpdateFloatingPosition(-1920, 300); err != nil {
+		t.Fatalf("浮窗保存位置失败: %v", err)
+	}
+	// 主进程用启动时的旧内存依次保存设置、切换穿透，均不应覆盖浮窗刚保存的坐标
+	if _, err := mainApp.SaveSettings(domain.DefaultSettings()); err != nil {
+		t.Fatalf("主进程保存设置失败: %v", err)
+	}
+	if _, err := mainApp.SetFloatingClickThrough(true); err != nil {
+		t.Fatalf("主进程切换穿透失败: %v", err)
+	}
+	stored, err := mainApp.store.LoadSettings()
+	if err != nil || stored == nil {
+		t.Fatalf("读取设置失败: %v", err)
+	}
+	if !stored.HasFloatingPosition || stored.FloatingX != -1920 || stored.FloatingY != 300 {
+		t.Errorf("主进程保存后浮窗坐标 = (hasPos=%v, %d, %d)，期望 (true, -1920, 300)", stored.HasFloatingPosition, stored.FloatingX, stored.FloatingY)
 	}
 }
 

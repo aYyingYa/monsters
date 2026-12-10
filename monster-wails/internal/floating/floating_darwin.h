@@ -6,5 +6,8 @@
 int setFloatingClickThrough(bool enabled);
 void configureFloatingWindow(void);
 int isFloatingWindowStyleMask(unsigned long styleMask);
+int getFloatingWindowPosition(int *x, int *y);
+int setFloatingWindowPosition(int x, int y);
+int centerFloatingWindow(void);
 
 #endif

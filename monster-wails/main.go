@@ -13,6 +13,7 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/options/windows"
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
+	"monster-wails/internal/floating"
 	"monster-wails/internal/notify"
 	"monster-wails/internal/windowutil"
 )
@@ -30,7 +31,7 @@ var assets embed.FS
 
 const (
 	// appVersion 应用版本号（语义化版本：feat 升 minor、fix 升 patch）
-	appVersion = "1.1.0"
+	appVersion = "1.2.0"
 	// windowTitle 窗口标题（含版本号，便于问题反馈时定位版本）
 	windowTitle = "Monster 怪物计数器 v" + appVersion
 	// floatingWindowTitle 浮窗进程窗口标题
@@ -138,6 +139,9 @@ func main() {
 				}
 				return
 			}
+			// 窗口可见后再次应用工具窗口样式与持久化位置，避免启动阶段被 Wails 初始布局覆盖
+			floating.ConfigureWindow()
+			app.restoreFloatingPosition()
 			logStartup("floating window state: %s", windowutil.DescribeMainWindow())
 		},
 		OnShutdown:    app.shutdown,

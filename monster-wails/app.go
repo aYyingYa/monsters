@@ -881,16 +881,33 @@ func (a *App) GetSettings() (types.Settings, error) {
 	return a.currentSettings(), nil
 }
 
+// syncFloatingPositionFromDisk 从磁盘同步最新浮窗位置与重置标记，防止主进程用内存旧值覆盖浮窗进程拖动的结果
+func (a *App) syncFloatingPositionFromDisk() {
+	stored, err := a.store.LoadSettings()
+	if err != nil || stored == nil {
+		return
+	}
+	merged := domain.MergeSettings(*stored)
+	a.settingsMu.Lock()
+	a.settings.FloatingX = merged.FloatingX
+	a.settings.FloatingY = merged.FloatingY
+	a.settings.HasFloatingPosition = merged.HasFloatingPosition
+	a.settings.FloatingResetAt = merged.FloatingResetAt
+	a.settingsMu.Unlock()
+}
+
 // SaveSettings 校验并保存设置，随后重注册全局快捷键（注册失败回滚旧配置，避免改键失败导致快捷键全失效）
 func (a *App) SaveSettings(next types.Settings) (types.Settings, error) {
 	validated, err := domain.ValidateSettings(next)
 	if err != nil {
 		return types.Settings{}, err
 	}
+	a.syncFloatingPositionFromDisk()
 	a.settingsMu.Lock()
 	previous := a.settings
 	validated.FloatingX = previous.FloatingX
 	validated.FloatingY = previous.FloatingY
+	validated.HasFloatingPosition = previous.HasFloatingPosition
 	validated.FloatingResetAt = previous.FloatingResetAt
 	a.settings = validated
 	a.settingsMu.Unlock()
@@ -1025,6 +1042,7 @@ func (a *App) GetWindowMode() types.WindowModeInfo {
 
 // SetFloatingMode 开启或关闭独立浮窗子进程（无需重启主程序）
 func (a *App) SetFloatingMode(enabled bool) (string, error) {
+	a.syncFloatingPositionFromDisk()
 	a.settingsMu.Lock()
 	if a.settings.FloatingMode == enabled {
 		a.settingsMu.Unlock()
@@ -1054,6 +1072,7 @@ func (a *App) SetFloatingMode(enabled bool) (string, error) {
 
 // SetFloatingClickThrough 设置浮窗鼠标穿透（浮窗进程看门狗检测设置变更后原生生效）
 func (a *App) SetFloatingClickThrough(enabled bool) (types.Settings, error) {
+	a.syncFloatingPositionFromDisk()
 	a.settingsMu.Lock()
 	a.settings.FloatingClickThrough = enabled
 	next := a.settings
@@ -1071,36 +1090,40 @@ func (a *App) SetFloatingClickThrough(enabled bool) (types.Settings, error) {
 
 // ResetFloatingPosition 重置浮窗位置为居中（浮窗进程检测 FloatingResetAt 变更后执行居中）
 func (a *App) ResetFloatingPosition() error {
+	a.syncFloatingPositionFromDisk()
 	a.settingsMu.Lock()
 	a.settings.FloatingX = -1
 	a.settings.FloatingY = -1
+	a.settings.HasFloatingPosition = false
 	a.settings.FloatingResetAt = time.Now().UnixMilli()
 	next := a.settings
 	a.settingsMu.Unlock()
 	if err := a.store.SaveSettings(next); err != nil {
 		return err
 	}
-	if a.floatingOnly && a.ctx != nil {
-		runtime.WindowCenter(a.ctx)
+	if a.floatingOnly {
+		if err := floating.CenterWindow(); err != nil {
+			return err
+		}
 	}
 	return nil
 }
 
-// GetWindowPosition 获取当前窗口左上角坐标（相对当前屏幕可见区域左上角）
+// GetWindowPosition 获取当前浮窗左上角相对主屏左上角的逻辑坐标（DIP，支持多显示器负坐标）
 func (a *App) GetWindowPosition() domain.WindowPosition {
-	if a.ctx == nil {
+	x, y, err := floating.GetWindowPosition()
+	if err != nil {
+		logStartup("GetWindowPosition err: %v", err)
 		return domain.WindowPosition{}
 	}
-	x, y := runtime.WindowGetPosition(a.ctx)
 	return domain.WindowPosition{X: x, Y: y}
 }
 
-// SetWindowPosition 实时移动当前窗口（拖动过程中高频调用，不写磁盘）
+// SetWindowPosition 实时移动当前浮窗（拖动过程中高频调用，不写磁盘；原生 SetWindowPos 保持置顶）
 func (a *App) SetWindowPosition(x int, y int) {
-	if a.ctx == nil {
-		return
+	if err := floating.SetWindowPosition(x, y); err != nil {
+		logStartup("SetWindowPosition err: %v", err)
 	}
-	runtime.WindowSetPosition(a.ctx, x, y)
 }
 
 // UpdateFloatingPosition 拖动结束时持久化浮窗位置（先读磁盘最新设置合并，避免覆盖主进程刚保存的配置）
@@ -1111,13 +1134,16 @@ func (a *App) UpdateFloatingPosition(x int, y int) error {
 	}
 	next.FloatingX = x
 	next.FloatingY = y
+	next.HasFloatingPosition = true
 	if err := a.store.SaveSettings(next); err != nil {
 		return err
 	}
 	a.settingsMu.Lock()
 	a.settings.FloatingX = x
 	a.settings.FloatingY = y
+	a.settings.HasFloatingPosition = true
 	a.settingsMu.Unlock()
+	logStartup("UpdateFloatingPosition saved (x=%d, y=%d)", x, y)
 	return nil
 }
 

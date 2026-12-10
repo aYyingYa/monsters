@@ -155,16 +155,33 @@ func (a *App) runHeartbeat() {
 
 // #region 浮窗进程同步看门狗（浮窗进程侧）
 
+// restoreFloatingPosition 按磁盘最新设置恢复浮窗位置（原生绝对坐标，支持多显示器负坐标）
+func (a *App) restoreFloatingPosition() {
+	stored, err := a.store.LoadSettings()
+	if err != nil || stored == nil {
+		logStartup("restoreFloatingPosition load err: %v", err)
+		return
+	}
+	settings := domain.MergeSettings(*stored)
+	var moveErr error
+	if settings.HasFloatingPosition {
+		moveErr = floating.SetWindowPosition(settings.FloatingX, settings.FloatingY)
+	} else {
+		moveErr = floating.CenterWindow()
+	}
+	if moveErr != nil {
+		logStartup("restoreFloatingPosition move err: %v (hasPos=%v, x=%d, y=%d)", moveErr, settings.HasFloatingPosition, settings.FloatingX, settings.FloatingY)
+		return
+	}
+	logStartup("restoreFloatingPosition ok (hasPos=%v, x=%d, y=%d)", settings.HasFloatingPosition, settings.FloatingX, settings.FloatingY)
+}
+
 // startFloatingServices 浮窗进程启动：置顶、恢复位置、应用穿透并启动看门狗
 func (a *App) startFloatingServices(ctx context.Context) {
 	floating.ConfigureWindow()
 	runtime.WindowSetAlwaysOnTop(ctx, true)
 	settings := a.currentSettings()
-	if settings.FloatingX >= 0 && settings.FloatingY >= 0 {
-		runtime.WindowSetPosition(ctx, settings.FloatingX, settings.FloatingY)
-	} else {
-		runtime.WindowCenter(ctx)
-	}
+	a.restoreFloatingPosition()
 	appliedClickThrough := false
 	if settings.FloatingClickThrough {
 		if err := floating.SetClickThrough(true); err != nil {
@@ -201,7 +218,9 @@ func (a *App) watchMainProcess(ctx context.Context, lastResetAt int64, lastClick
 			a.settingsMu.Unlock()
 			if next.FloatingResetAt != lastResetAt {
 				lastResetAt = next.FloatingResetAt
-				runtime.WindowCenter(ctx)
+				if err := floating.CenterWindow(); err != nil {
+					logStartup("watchMainProcess center err: %v", err)
+				}
 			}
 			if next.FloatingClickThrough != lastClickThrough {
 				// 原生应用成功后才更新缓存，失败时下一拍自动重试

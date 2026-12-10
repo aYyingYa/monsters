@@ -122,6 +122,8 @@ func MergeSettings(stored types.Settings) types.Settings {
 	merged.FloatingClickThrough = stored.FloatingClickThrough
 	merged.FloatingX = stored.FloatingX
 	merged.FloatingY = stored.FloatingY
+	// 兼容旧版配置：非 (-1, -1) 的历史坐标（含副屏负坐标）视为已记录位置
+	merged.HasFloatingPosition = stored.HasFloatingPosition || stored.FloatingX != -1 || stored.FloatingY != -1
 	merged.FloatingResetAt = stored.FloatingResetAt
 	return merged
 }

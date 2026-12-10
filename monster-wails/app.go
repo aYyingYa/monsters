@@ -209,12 +209,13 @@ func (a *App) notifyIfEnabled(enabled bool, message string) {
 	if !enabled {
 		return
 	}
-	notify.Notify(notifyTitleTimer, message)
+	notify.Notify(notifyTitleTimer, message, a.currentSettings().NotifyDurationMs)
 }
 
 // notifyLimitIfReached 记录落库后判定该类型是否达到上限并通知
 func (a *App) notifyLimitIfReached(date string, monsterType types.MonsterType) {
-	if !a.currentSettings().NotifyOnLimitReached {
+	settings := a.currentSettings()
+	if !settings.NotifyOnLimitReached {
 		return
 	}
 	monsters, err := a.store.LoadMonsters(date)
@@ -225,7 +226,7 @@ func (a *App) notifyLimitIfReached(date string, monsterType types.MonsterType) {
 	if monsterType == types.MonsterTypeElite {
 		limit = types.EliteMonsterCountLimit
 	}
-	notify.Notify(notifyTitleTimer, fmt.Sprintf("%s 已达上限 %d/%d", monsterType, limit, limit))
+	notify.Notify(notifyTitleTimer, fmt.Sprintf("%s 已达上限 %d/%d", monsterType, limit, limit), settings.NotifyDurationMs)
 }
 
 // startup Wails 启动回调，保存运行时上下文并按进程角色启动服务

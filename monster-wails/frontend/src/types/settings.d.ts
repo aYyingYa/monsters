@@ -24,6 +24,10 @@ export interface AppSettings {
    */
   notifyOnLimitReached: boolean;
   /**
+   * 系统通知横幅自动收起时长（毫秒，Windows 生效）
+   */
+  notifyDurationMs: number;
+  /**
    * 浮窗模式（独立无边框置顶子窗口）
    */
   floatingMode: boolean;

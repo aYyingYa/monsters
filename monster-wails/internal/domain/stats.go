@@ -12,6 +12,8 @@ import (
 const (
 	// limitReachedText 统计卡片已上限文案
 	limitReachedText = "已上限"
+	// nextCarLimitText 下一车即将达到上限预警文案
+	nextCarLimitText = "下一车上限"
 	// noCellPrefix 统计卡片无单车数据时前缀文案
 	noCellPrefix = "还差"
 	// noCellSuffix 统计卡片无单车数据时后缀文案
@@ -75,6 +77,20 @@ func buildCarText(targetName string, remaining, cell int) string {
 	return fmt.Sprintf("打%s还需%d车", targetName, cars)
 }
 
+// buildLimitWarningText 上限预警文案：已触顶返回「已上限」，再打一车（当前单车数量）即触顶返回「下一车上限」
+func buildLimitWarningText(active bool, remaining, cell int) string {
+	if !active {
+		return ""
+	}
+	if remaining <= 0 {
+		return limitReachedText
+	}
+	if remaining <= cell {
+		return nextCarLimitText
+	}
+	return ""
+}
+
 // buildNotInWorldText 「本世界已无」完整文案
 func buildNotInWorldText(names []string) string {
 	if len(names) == 0 {
@@ -105,15 +121,16 @@ func buildCountCard(
 		carText = buildCarText(formName, remaining, formCount)
 	}
 	return types.CountCardData{
-		Title:          title,
-		Count:          count,
-		Limit:          limit,
-		ProgressText:   fmt.Sprintf("%d%s%d", count, progressSeparator, limit),
-		Active:         active,
-		RemainingText:  buildRemainingText(remaining),
-		CarText:        carText,
-		InWorldNames:   names,
-		NotInWorldText: buildNotInWorldText(names),
+		Title:            title,
+		Count:            count,
+		Limit:            limit,
+		ProgressText:     fmt.Sprintf("%d%s%d", count, progressSeparator, limit),
+		Active:           active,
+		RemainingText:    buildRemainingText(remaining),
+		CarText:          carText,
+		LimitWarningText: buildLimitWarningText(active, remaining, formCount),
+		InWorldNames:     names,
+		NotInWorldText:   buildNotInWorldText(names),
 	}
 }
 

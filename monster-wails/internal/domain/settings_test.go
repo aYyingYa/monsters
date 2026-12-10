@@ -17,6 +17,9 @@ func TestDefaultSettings(t *testing.T) {
 	if !settings.NotifyOnHotkey || !settings.NotifyOnTimerEnd || !settings.NotifyOnLimitReached {
 		t.Errorf("默认通知开关应全部开启: %+v", settings)
 	}
+	if settings.NotifyDurationMs != DefaultNotifyDurationMs {
+		t.Errorf("默认通知时长 = %d，期望 %d", settings.NotifyDurationMs, DefaultNotifyDurationMs)
+	}
 	if settings.FloatingMode {
 		t.Errorf("默认不应开启浮窗模式")
 	}
@@ -60,6 +63,13 @@ func TestMergeSettings(t *testing.T) {
 	}
 	if merged.FloatingResetAt != 1720000000000 {
 		t.Errorf("合并后重置时间戳 = %d，期望 1720000000000", merged.FloatingResetAt)
+	}
+	if merged.NotifyDurationMs != DefaultNotifyDurationMs {
+		t.Errorf("旧配置缺失通知时长时应回退默认 %d，得到 %d", DefaultNotifyDurationMs, merged.NotifyDurationMs)
+	}
+	stored.NotifyDurationMs = 1500
+	if merged = MergeSettings(stored); merged.NotifyDurationMs != 1500 {
+		t.Errorf("合并后通知时长 = %d，期望 1500", merged.NotifyDurationMs)
 	}
 }
 
@@ -119,6 +129,24 @@ func TestValidateSettings(t *testing.T) {
 		settings := DefaultSettings()
 		if _, err := ValidateSettings(settings); err != nil {
 			t.Errorf("默认设置校验失败: %v", err)
+		}
+	})
+	t.Run("通知时长越界拒绝", func(t *testing.T) {
+		for _, invalid := range []int{0, -1, MinNotifyDurationMs - 1, MaxNotifyDurationMs + 1} {
+			settings := DefaultSettings()
+			settings.NotifyDurationMs = invalid
+			if _, err := ValidateSettings(settings); !errors.Is(err, ErrNotifyDurationInvalid) {
+				t.Errorf("NotifyDurationMs=%d 时 err = %v，期望 ErrNotifyDurationInvalid", invalid, err)
+			}
+		}
+	})
+	t.Run("通知时长边界值通过", func(t *testing.T) {
+		for _, valid := range []int{MinNotifyDurationMs, DefaultNotifyDurationMs, MaxNotifyDurationMs} {
+			settings := DefaultSettings()
+			settings.NotifyDurationMs = valid
+			if _, err := ValidateSettings(settings); err != nil {
+				t.Errorf("NotifyDurationMs=%d 校验失败: %v", valid, err)
+			}
 		}
 	})
 }

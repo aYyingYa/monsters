@@ -36,6 +36,10 @@ export interface CountCardData {
    */
   carText: string;
   /**
+   * 上限预警文案（已上限 / 下一车上限；未命中或余量充足时为空串）
+   */
+  limitWarningText: string;
+  /**
    * 本世界已有的该类型怪物名称列表
    */
   inWorldNames: string[];

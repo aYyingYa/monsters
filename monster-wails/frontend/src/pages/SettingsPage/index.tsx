@@ -9,6 +9,7 @@ import {
   SETTINGS_HOTKEY_PAUSE_LABEL,
   SETTINGS_HOTKEY_START_LABEL,
   SETTINGS_HOTKEY_STOP_LABEL,
+  SETTINGS_NOTIFY_DURATION_LABEL,
   SETTINGS_NOTIFY_HOTKEY_LABEL,
   SETTINGS_NOTIFY_LIMIT_LABEL,
   SETTINGS_NOTIFY_TIMER_END_LABEL,
@@ -21,6 +22,7 @@ import {
 import { Button, Card, Space, Spin, Switch, Typography } from "antd";
 import React, { useEffect, useState } from "react";
 import HotkeyRecorder from "./HotkeyRecorder";
+import NotifyDurationRow from "./NotifyDurationRow";
 import styles from "./index.module.less";
 import useSafeMessage from "../../hooks/useSafeMessage";
 import { toErrorMessage } from "../../utils/error";
@@ -217,6 +219,15 @@ const SettingsPage: React.FC = () => {
               />
             </div>
           ))}
+          <NotifyDurationRow
+            label={SETTINGS_NOTIFY_DURATION_LABEL}
+            onSave={(durationMs) => {
+              saveAndApply({ ...settings, notifyDurationMs: durationMs }).catch((): void => {
+                // 保存异常已在 saveAndApply 内统一提示
+              });
+            }}
+            value={settings.notifyDurationMs}
+          />
         </Card>
         <Card
           size="small"

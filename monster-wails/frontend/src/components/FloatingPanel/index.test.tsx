@@ -54,6 +54,7 @@ const
     count,
     inWorldNames: [],
     limit,
+    limitWarningText: "",
     notInWorldText: "",
     progressText: `${count}/${limit}`,
     remainingText: "",
@@ -131,6 +132,29 @@ describe("FloatingPanel", () => {
     expect(await screen.findByText("-- × --")).toBeInTheDocument();
   });
 
+  it("下一车即将上限时展示预警徽章并携带表单条件查询统计", async () => {
+    const warningSummary = buildSummary();
+    warningSummary.elite.limitWarningText = "下一车上限";
+    vi.mocked(getSummary).mockResolvedValue(warningSummary);
+    renderPanel();
+    expect(await screen.findByText("下一车上限")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(getSummary).toHaveBeenCalledWith("2026-12-10", {
+        formCount: 27,
+        formName: "浊水",
+        formType: "精英怪",
+      });
+    });
+  });
+
+  it("已累计触顶时展示已上限徽章", async () => {
+    const reachedSummary = buildSummary();
+    reachedSummary.elite.limitWarningText = "已上限";
+    vi.mocked(getSummary).mockResolvedValue(reachedSummary);
+    renderPanel();
+    expect(await screen.findByText("已上限")).toBeInTheDocument();
+  });
+
   it("左键拖动时实时移动窗口，松手后持久化最终位置", async () => {
     renderPanel();
     const panel = screen.getByTitle("按住左键拖动浮窗");
@@ -157,5 +181,6 @@ describe("FloatingPanel", () => {
     });
     fireEvent.mouseUp(window);
     expect(updateFloatingPosition).not.toHaveBeenCalled();
+    expect(await screen.findByText("浊水 × 27")).toBeInTheDocument();
   });
 });

@@ -45,6 +45,9 @@ func TestBuildSummary_CountsAndNames(t *testing.T) {
 	if summary.Elite.CarText != "" {
 		t.Errorf("未激活时车数文案应为空，得到 %q", summary.Elite.CarText)
 	}
+	if summary.Elite.LimitWarningText != "" {
+		t.Errorf("未激活时不应有上限预警，得到 %q", summary.Elite.LimitWarningText)
+	}
 }
 
 func TestBuildSummary_RemainingAndCarText(t *testing.T) {
@@ -60,12 +63,33 @@ func TestBuildSummary_RemainingAndCarText(t *testing.T) {
 	if elite.CarText != "打月铁还需2车" {
 		t.Errorf("车数文案 = %q，期望 打月铁还需2车", elite.CarText)
 	}
+	if elite.LimitWarningText != "" {
+		t.Errorf("剩余 31 > 单车 30 时不应预警，得到 %q", elite.LimitWarningText)
+	}
 	if elite.ProgressText != "369/400" {
 		t.Errorf("进度文本 = %q，期望 369/400", elite.ProgressText)
 	}
 	// 另一张卡片不受表单影响
 	if summary.Default.Active {
 		t.Errorf("小怪卡片不应被精英怪表单激活")
+	}
+}
+
+func TestBuildSummary_NextCarLimitWarning(t *testing.T) {
+	for _, total := range []int{370, 372} {
+		monsters := []types.Monster{
+			{ID: "1", Name: "月铁", Count: total, Type: types.MonsterTypeElite, IsInCurrentWorld: true},
+		}
+		summary := BuildSummary(monsters, types.MonsterTypeElite, "月铁", 30)
+		if summary.Elite.CarText != "打月铁还需1车" {
+			t.Errorf("累计 %d 时车数文案 = %q，期望 打月铁还需1车", total, summary.Elite.CarText)
+		}
+		if summary.Elite.LimitWarningText != "下一车上限" {
+			t.Errorf("累计 %d 时预警文案 = %q，期望 下一车上限", total, summary.Elite.LimitWarningText)
+		}
+		if summary.Default.LimitWarningText != "" {
+			t.Errorf("未命中小怪卡片不应有预警，得到 %q", summary.Default.LimitWarningText)
+		}
 	}
 }
 
@@ -76,6 +100,9 @@ func TestBuildSummary_LimitReached(t *testing.T) {
 	summary := BuildSummary(monsters, types.MonsterTypeElite, "月铁", 10)
 	if summary.Elite.RemainingText != "已上限" {
 		t.Errorf("上限文案 = %q，期望 已上限", summary.Elite.RemainingText)
+	}
+	if summary.Elite.LimitWarningText != "已上限" {
+		t.Errorf("已达上限时预警文案 = %q，期望 已上限", summary.Elite.LimitWarningText)
 	}
 	// 空记录时名称为空占位
 	empty := BuildSummary([]types.Monster{}, "", "", 0)

@@ -28,6 +28,8 @@ type Settings struct {
 	NotifyOnTimerEnd bool `json:"notifyOnTimerEnd"`
 	// NotifyOnLimitReached 达到数量上限时系统通知
 	NotifyOnLimitReached bool `json:"notifyOnLimitReached"`
+	// NotifyDurationMs 系统通知横幅自动收起时长（毫秒，Windows 生效）
+	NotifyDurationMs int `json:"notifyDurationMs"`
 	// FloatingMode 浮窗模式（独立无边框置顶子进程窗口）
 	FloatingMode bool `json:"floatingMode"`
 	// FloatingClickThrough 浮窗鼠标穿透（开启后浮窗不响应鼠标事件）

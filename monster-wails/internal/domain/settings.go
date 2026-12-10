@@ -14,6 +14,12 @@ import (
 const (
 	// hotkeySeparator 快捷键组合分隔符
 	hotkeySeparator = "+"
+	// DefaultNotifyDurationMs 默认通知横幅自动收起时长（毫秒）
+	DefaultNotifyDurationMs = 800
+	// MinNotifyDurationMs 通知横幅自动收起最短时长（毫秒）
+	MinNotifyDurationMs = 100
+	// MaxNotifyDurationMs 通知横幅自动收起最长时长（毫秒）
+	MaxNotifyDurationMs = 10000
 )
 
 // hotkeyModifierSet 合法修饰键集合
@@ -27,7 +33,10 @@ var ErrHotkeyDuplicate = errors.New("快捷键被多个动作占用")
 // ErrHotkeyInvalid 快捷键格式非法
 var ErrHotkeyInvalid = errors.New("快捷键格式非法")
 
-// DefaultSettings 返回默认设置（三个计时动作默认 Ctrl+F1/F2/F3，通知全开）
+// ErrNotifyDurationInvalid 通知显示时长超出合法范围
+var ErrNotifyDurationInvalid = fmt.Errorf("通知显示时长需在 %d~%d 毫秒之间", MinNotifyDurationMs, MaxNotifyDurationMs)
+
+// DefaultSettings 返回默认设置（三个计时动作默认 Ctrl+F1/F2/F3，通知全开，通知时长 800ms）
 func DefaultSettings() types.Settings {
 	return types.Settings{
 		Hotkeys: map[types.HotkeyAction]types.HotkeyBinding{
@@ -38,6 +47,7 @@ func DefaultSettings() types.Settings {
 		NotifyOnHotkey:       true,
 		NotifyOnTimerEnd:     true,
 		NotifyOnLimitReached: true,
+		NotifyDurationMs:     DefaultNotifyDurationMs,
 		FloatingMode:         false,
 		FloatingX:            -1,
 		FloatingY:            -1,
@@ -105,6 +115,9 @@ func MergeSettings(stored types.Settings) types.Settings {
 	merged.NotifyOnHotkey = stored.NotifyOnHotkey
 	merged.NotifyOnTimerEnd = stored.NotifyOnTimerEnd
 	merged.NotifyOnLimitReached = stored.NotifyOnLimitReached
+	if stored.NotifyDurationMs > 0 {
+		merged.NotifyDurationMs = stored.NotifyDurationMs
+	}
 	merged.FloatingMode = stored.FloatingMode
 	merged.FloatingClickThrough = stored.FloatingClickThrough
 	merged.FloatingX = stored.FloatingX
@@ -113,8 +126,11 @@ func MergeSettings(stored types.Settings) types.Settings {
 	return merged
 }
 
-// ValidateSettings 校验设置：格式规范化 + 非空绑定查重
+// ValidateSettings 校验设置：通知时长范围 + 快捷键格式规范化 + 非空绑定查重
 func ValidateSettings(settings types.Settings) (types.Settings, error) {
+	if settings.NotifyDurationMs < MinNotifyDurationMs || settings.NotifyDurationMs > MaxNotifyDurationMs {
+		return types.Settings{}, ErrNotifyDurationInvalid
+	}
 	seen := map[types.HotkeyBinding]types.HotkeyAction{}
 	normalized := map[types.HotkeyAction]types.HotkeyBinding{}
 	actions := make([]string, 0, len(settings.Hotkeys))

@@ -63,6 +63,8 @@ export const
   DEFAULT_MONSTER_NAME = "默认",
   /** 默认怪物类型 */
   DEFAULT_MONSTER_TYPE = "小怪",
+  /** 默认系统通知横幅自动收起时长（毫秒） */
+  DEFAULT_NOTIFY_DURATION_MS = 800,
   /** 精英怪数量上限 */
   ELITE_MONSTER_COUNT_LIMIT = 400,
   /** 精英怪物类型 */
@@ -107,12 +109,16 @@ export const
   LOCAL_STORAGE_FILES_KEY = "monster:files",
   /** LocalStorage 单个日期文件 Key 前缀 */
   LOCAL_STORAGE_FILE_PREFIX = "monster:file:",
+  /** 系统通知横幅自动收起最长时长（毫秒） */
+  MAX_NOTIFY_DURATION_MS = 10000,
   /** 毫秒基础单位 */
   MILLISECOND = 1,
   /** 每秒毫秒数 */
   MILLISECONDS_PER_SECOND = 1000,
   /** 每小时分数 */
   MINUTES_PER_HOUR = 60,
+  /** 系统通知横幅自动收起最短时长（毫秒） */
+  MIN_NOTIFY_DURATION_MS = 100,
   /** 怪物数量标签 */
   MONSTER_COUNT_LABEL = "怪物数量",
   /** 怪物名称标签 */
@@ -126,6 +132,8 @@ export const
   ],
   /** 名称列表分隔符 */
   NAME_LIST_SEPARATOR = "、",
+  /** 系统通知横幅自动收起时长调节步长（毫秒） */
+  NOTIFY_DURATION_STEP_MS = 100,
   /** 表格 scroll 的属性名x */
   SCROLL_X = "x",
   /** 每分秒数 */
@@ -194,6 +202,12 @@ export const
   SETTINGS_HOTKEY_RECORDING_TEXT = "按下快捷键…",
   /** 设置页-清除绑定悬浮提示 */
   SETTINGS_HOTKEY_CLEAR_TITLE = "右键清除绑定",
+  /** 设置页-通知显示时长补充说明 */
+  SETTINGS_NOTIFY_DURATION_EXTRA = "横幅自动收起时间（仅 Windows 生效），范围 100~10000ms",
+  /** 设置页-通知显示时长标签 */
+  SETTINGS_NOTIFY_DURATION_LABEL = "通知显示时长",
+  /** 设置页-通知显示时长单位 */
+  SETTINGS_NOTIFY_DURATION_UNIT = "ms",
   /** 设置页-快捷键操作通知开关标签 */
   SETTINGS_NOTIFY_HOTKEY_LABEL = "快捷键操作反馈",
   /** 设置页-计时结束通知开关标签 */

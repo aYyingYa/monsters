@@ -13,6 +13,7 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/options/windows"
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
+	"monster-wails/internal/notify"
 	"monster-wails/internal/windowutil"
 )
 
@@ -97,6 +98,7 @@ func main() {
 	floatingOnly := isFloatingProcess()
 	initStartupLog(floatingOnly)
 	defer logStartupPanic()
+	notify.SetLogger(logStartup)
 	logStartup("newApp begin")
 	var app *App
 	if floatingOnly {
@@ -146,11 +148,11 @@ func main() {
 			OnSecondInstanceLaunch: func(_ options.SecondInstanceData) { app.focusMainWindow() },
 		},
 		Windows: &windows.Options{
-			WebviewIsTransparent:               floatingOnly,
-			WindowIsTranslucent:                floatingOnly,
-			BackdropType:                       windows.None,
-			DisableFramelessWindowDecorations:  floatingOnly,
-			WebviewUserDataPath:                resolveWebviewDataPath(floatingOnly),
+			WebviewIsTransparent:              floatingOnly,
+			WindowIsTranslucent:               floatingOnly,
+			BackdropType:                      windows.None,
+			DisableFramelessWindowDecorations: floatingOnly,
+			WebviewUserDataPath:               resolveWebviewDataPath(floatingOnly),
 		},
 		Mac: &mac.Options{
 			WebviewIsTransparent: floatingOnly,

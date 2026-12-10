@@ -34,6 +34,7 @@ const
     count: 0,
     inWorldNames: [],
     limit: 400,
+    limitWarningText: "",
     notInWorldText: NOT_IN_WORLD_TEXT,
     progressText: ELITE_PROGRESS_TEXT,
     remainingText: REMAINING_TEXT,

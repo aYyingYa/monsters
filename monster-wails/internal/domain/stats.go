@@ -131,4 +131,13 @@ func BuildSummary(monsters []types.Monster, formType types.MonsterType, formName
 	}
 }
 
+// IsLimitReached 判定指定类型的累计数量是否已达上限（达到上限通知用）
+func IsLimitReached(monsters []types.Monster, monsterType types.MonsterType) bool {
+	limit := types.DefaultMonsterCountLimit
+	if monsterType == types.MonsterTypeElite {
+		limit = types.EliteMonsterCountLimit
+	}
+	return countByType(monsters, monsterType) >= limit
+}
+
 // #endregion

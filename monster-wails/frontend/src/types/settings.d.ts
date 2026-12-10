@@ -1,0 +1,63 @@
+import type { MonsterFormValues } from "./App";
+
+// #region 设置与窗口模式类型（与 Go internal/types 对应）
+
+/** 全局快捷键动作标识 */
+export type HotkeyAction = "timerStart" | "timerPauseResume" | "timerStop";
+
+/** 应用设置 */
+export interface AppSettings {
+  /**
+   * 动作到快捷键的映射（空串表示未绑定）
+   */
+  hotkeys: Partial<Record<HotkeyAction, string>>;
+  /**
+   * 快捷键操作时系统通知
+   */
+  notifyOnHotkey: boolean;
+  /**
+   * 计时结束时系统通知
+   */
+  notifyOnTimerEnd: boolean;
+  /**
+   * 达到数量上限时系统通知
+   */
+  notifyOnLimitReached: boolean;
+  /**
+   * 浮窗模式（独立无边框置顶子窗口）
+   */
+  floatingMode: boolean;
+  /**
+   * 浮窗鼠标穿透（开启后浮窗不拦截鼠标事件）
+   */
+  floatingClickThrough: boolean;
+}
+
+/** 窗口左上角坐标（屏幕坐标） */
+export interface WindowPosition {
+  /**
+   * 横坐标
+   */
+  x: number;
+  /**
+   * 纵坐标
+   */
+  y: number;
+}
+
+/** 窗口模式信息（启动时确定渲染形态） */
+export interface WindowModeInfo {
+  /**
+   * 是否浮窗模式
+   */
+  floating: boolean;
+  /**
+   * 应用版本号
+   */
+  version: string;
+}
+
+/** 计时表单快照（null 表示未同步/无效） */
+export type TimerFormSnapshot = MonsterFormValues | null;
+
+// #endregion

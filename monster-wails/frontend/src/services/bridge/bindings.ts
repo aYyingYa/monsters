@@ -16,6 +16,12 @@ import type {
   GuajidiImportPreview,
   GuajidiTransferData,
 } from "../../types/transfer";
+import type {
+  AppSettings,
+  TimerFormSnapshot,
+  WindowModeInfo,
+  WindowPosition,
+} from "../../types/settings";
 import type { MonsterType } from "../../configs";
 
 // #region 绑定接口声明（与 Go app.go 暴露的方法一一对应）
@@ -67,6 +73,20 @@ interface WailsAppBindings {
   ExportGuajidiData: () => Promise<string>;
   PreviewGuajidiImport: () => Promise<GuajidiImportPreview>;
   ApplyGuajidiImport: (data: GuajidiTransferData) => Promise<string>;
+  // 设置与窗口模式
+  GetSettings: () => Promise<AppSettings>;
+  SaveSettings: (settings: AppSettings) => Promise<AppSettings>;
+  GetWindowMode: () => Promise<WindowModeInfo>;
+  SetFloatingMode: (enabled: boolean) => Promise<string>;
+  SetFloatingClickThrough: (enabled: boolean) => Promise<AppSettings>;
+  ResetFloatingPosition: () => Promise<void>;
+  GetWindowPosition: () => Promise<WindowPosition>;
+  SetWindowPosition: (posX: number, posY: number) => Promise<void>;
+  UpdateFloatingPosition: (posX: number, posY: number) => Promise<void>;
+  SetTimerFormSnapshot: (snapshot: MonsterFormValues | null) => Promise<void>;
+  GetFormSnapshot: () => Promise<TimerFormSnapshot>;
+  TimerStartBySnapshot: () => Promise<TimerState>;
+  TimerStopBySnapshot: () => Promise<RecordResult>;
 }
 
 declare global {

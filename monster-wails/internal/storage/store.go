@@ -5,6 +5,8 @@
 //	file_YYYY-MM-DD.json  单个日期的怪物记录数组
 //	history.json          名称历史映射 + 键序 + 级联默认值
 //	accounts.json         账号记录数组
+//	settings.json         应用设置（含浮窗坐标与穿透开关）
+//	timer_state.json      计时器运行时状态与主进程心跳
 package storage
 
 import (
@@ -31,6 +33,10 @@ const (
 	historyFileName = "history.json"
 	// accountsFileName 账号记录文件名
 	accountsFileName = "accounts.json"
+	// settingsFileName 应用设置文件名
+	settingsFileName = "settings.json"
+	// timerStateFileName 计时器运行时状态文件名（主进程与浮窗进程同步用）
+	timerStateFileName = "timer_state.json"
 	// monsterFilePrefix 单日怪物文件名前缀
 	monsterFilePrefix = "file_"
 	// jsonFileExt JSON 文件扩展名
@@ -372,6 +378,34 @@ func (s *Store) SaveAccounts(accounts []types.AccountRecord) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return writeJSON(filepath.Join(s.rootDir, accountsFileName), accounts)
+}
+
+// LoadSettings 读取应用设置；无文件时返回 nil（由调用方合并默认值）
+func (s *Store) LoadSettings() (*types.Settings, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return readJSON[types.Settings](filepath.Join(s.rootDir, settingsFileName))
+}
+
+// SaveSettings 覆写应用设置
+func (s *Store) SaveSettings(settings types.Settings) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return writeJSON(filepath.Join(s.rootDir, settingsFileName), settings)
+}
+
+// LoadTimerState 读取计时器运行时状态；无文件时返回 nil
+func (s *Store) LoadTimerState() (*types.TimerRuntimeState, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return readJSON[types.TimerRuntimeState](filepath.Join(s.rootDir, timerStateFileName))
+}
+
+// SaveTimerState 覆写计时器运行时状态（主进程计时变更与心跳写入）
+func (s *Store) SaveTimerState(state types.TimerRuntimeState) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return writeJSON(filepath.Join(s.rootDir, timerStateFileName), state)
 }
 
 // #endregion

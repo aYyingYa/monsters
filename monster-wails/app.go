@@ -6,11 +6,16 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
+	"sync"
 	"time"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
 	"monster-wails/internal/domain"
+	"monster-wails/internal/floating"
+	"monster-wails/internal/hotkey"
+	"monster-wails/internal/notify"
 	"monster-wails/internal/storage"
 	"monster-wails/internal/transfer"
 	"monster-wails/internal/types"
@@ -31,12 +36,32 @@ const (
 	messageTransferImportSuccess = "导入成功"
 	// messageTransferCanceled 用户取消文件选择提示
 	messageTransferCanceled = "已取消"
+	// messageWindowModeUnchanged 窗口模式未变化提示
+	messageWindowModeUnchanged = "窗口模式未变化"
+	// messageFloatingEnabled 浮窗开启提示
+	messageFloatingEnabled = "浮窗已开启"
+	// messageFloatingDisabled 浮窗关闭提示
+	messageFloatingDisabled = "浮窗已关闭"
+	// messageFormIncomplete 表单未填完整提示
+	messageFormIncomplete = "请先填写怪物类型、名称与数量"
+	// messageTimerStart 开始计时通知文案
+	messageTimerStart = "开始计时"
+	// messageHotkeyPaused 快捷键暂停提示
+	messageHotkeyPaused = "暂停计时"
+	// messageHotkeyResumed 快捷键继续提示
+	messageHotkeyResumed = "继续计时"
+	// notifyTitleTimer 计时类通知标题
+	notifyTitleTimer = "Monster 怪物计数器"
 	// transferFileFilterDisplay 导入导出文件对话框过滤显示名
 	transferFileFilterDisplay = "JSON 文件"
 	// transferFileFilterPattern 导入导出文件对话框过滤模式
 	transferFileFilterPattern = "*.json"
 	// exportFilePerm 导出文件权限（仅当前用户可读写）
 	exportFilePerm = 0o600
+	// floatingWindowWidth 浮窗模式窗口宽度
+	floatingWindowWidth = 340
+	// floatingWindowHeight 浮窗模式窗口高度
+	floatingWindowHeight = 240
 )
 
 // ErrMonsterNotFound 待更新/删除的怪物记录不存在
@@ -57,20 +82,149 @@ type App struct {
 	store *storage.Store
 	// timer 击杀计时器（Go 侧为唯一事实源）
 	timer *domain.Timer
+	// settingsMu 设置读写互斥锁
+	settingsMu sync.RWMutex
+	// settings 应用设置（内存缓存，随保存更新）
+	settings types.Settings
+	// floatingOnly 是否为浮窗子进程（不注册全局快捷键、不接管计时器写状态）
+	floatingOnly bool
+	// floatingMu 浮窗子进程句柄互斥锁
+	floatingMu sync.Mutex
+	// floatingCmd 浮窗子进程句柄（仅主进程持有）
+	floatingCmd *exec.Cmd
+	// stopOnce 停止信号幂等关闭
+	stopOnce sync.Once
+	// stopSync 心跳与看门狗停止信号
+	stopSync chan struct{}
+	// hotkeys 全局快捷键管理器
+	hotkeys hotkey.Manager
+	// snapshotMu 表单快照互斥锁
+	snapshotMu sync.Mutex
+	// formSnapshot 前端表单最新快照（快捷键/浮窗结束并记录的数据源）
+	formSnapshot types.MonsterFormValues
+	// hasSnapshot 表单快照是否有效
+	hasSnapshot bool
 }
 
-// NewApp 创建应用实例；存储目录不可用时直接 panic（桌面端无法在无持久化下工作）
+// NewApp 创建主进程应用实例；存储目录不可用时直接 panic（桌面端无法在无持久化下工作）
 func NewApp() *App {
+	return newApp(false)
+}
+
+// NewFloatingApp 创建浮窗子进程应用实例（复用同一存储与绑定层）
+func NewFloatingApp() *App {
+	return newApp(true)
+}
+
+// newApp 按进程角色构造应用实例
+func newApp(floatingOnly bool) *App {
 	store, err := storage.NewStore("")
 	if err != nil {
 		panic(err)
 	}
-	return &App{store: store, timer: domain.NewTimer()}
+	app := &App{
+		store:        store,
+		timer:        domain.NewTimer(),
+		floatingOnly: floatingOnly,
+		stopSync:     make(chan struct{}),
+	}
+	app.settings = app.loadSettings()
+	if !floatingOnly {
+		app.hotkeys = hotkey.New(app.handleHotkeyAction)
+		// 启动注册失败静默（如组合键被占用），设置页保存时会再次注册并报错
+		_ = app.registerHotkeys()
+	}
+	return app
 }
 
-// startup Wails 启动回调，保存运行时上下文
+// currentSettings 读取当前设置快照（并发安全）
+func (a *App) currentSettings() types.Settings {
+	a.settingsMu.RLock()
+	defer a.settingsMu.RUnlock()
+	return a.settings
+}
+
+// loadSettings 读取并合并默认设置；存储缺失或校验失败时回退默认值
+func (a *App) loadSettings() types.Settings {
+	stored, err := a.store.LoadSettings()
+	if err != nil || stored == nil {
+		return domain.DefaultSettings()
+	}
+	validated, err := domain.ValidateSettings(domain.MergeSettings(*stored))
+	if err != nil {
+		return domain.DefaultSettings()
+	}
+	return validated
+}
+
+// registerHotkeys 按当前设置注册全局快捷键（先注销旧注册；浮窗进程与未初始化热键的测试实例跳过）
+func (a *App) registerHotkeys() error {
+	if a.floatingOnly || a.hotkeys == nil {
+		return nil
+	}
+	bindings := map[uint32]string{}
+	for action, binding := range a.currentSettings().Hotkeys {
+		if binding == "" {
+			continue
+		}
+		switch action {
+		case types.HotkeyActionTimerStart:
+			bindings[hotkey.ActionTimerStart] = string(binding)
+		case types.HotkeyActionTimerPauseResume:
+			bindings[hotkey.ActionTimerPauseResume] = string(binding)
+		case types.HotkeyActionTimerStop:
+			bindings[hotkey.ActionTimerStop] = string(binding)
+		}
+	}
+	return a.hotkeys.Register(bindings)
+}
+
+// notifyIfEnabled 开关开启时发送系统通知
+func (a *App) notifyIfEnabled(enabled bool, message string) {
+	if !enabled {
+		return
+	}
+	notify.Notify(notifyTitleTimer, message)
+}
+
+// notifyLimitIfReached 记录落库后判定该类型是否达到上限并通知
+func (a *App) notifyLimitIfReached(date string, monsterType types.MonsterType) {
+	if !a.currentSettings().NotifyOnLimitReached {
+		return
+	}
+	monsters, err := a.store.LoadMonsters(date)
+	if err != nil || !domain.IsLimitReached(monsters, monsterType) {
+		return
+	}
+	limit := types.DefaultMonsterCountLimit
+	if monsterType == types.MonsterTypeElite {
+		limit = types.EliteMonsterCountLimit
+	}
+	notify.Notify(notifyTitleTimer, fmt.Sprintf("%s 已达上限 %d/%d", monsterType, limit, limit))
+}
+
+// startup Wails 启动回调，保存运行时上下文并按进程角色启动服务
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
+	if a.floatingOnly {
+		a.startFloatingServices(ctx)
+		return
+	}
+	a.startMainServices()
+}
+
+// shutdown Wails 关闭回调（兜底停止心跳与浮窗子进程）
+func (a *App) shutdown(ctx context.Context) {
+	a.stopServices()
+}
+
+// onBeforeClose Wails 窗口关闭前回调，主进程关闭时清理快捷键并联动关闭浮窗
+func (a *App) onBeforeClose(ctx context.Context) bool {
+	a.stopServices()
+	if a.hotkeys != nil {
+		_ = a.hotkeys.Close()
+	}
+	return false
 }
 
 // #endregion
@@ -119,6 +273,8 @@ func (a *App) appendMonster(date string, values types.MonsterFormValues, usedTim
 	if err := a.store.SaveMonsters(date, append(monsters, monster)); err != nil {
 		return types.RecordResult{}, err
 	}
+	// 记录落库后判定该类型是否达到上限并通知（桌面端）
+	a.notifyLimitIfReached(date, monster.Type)
 	history, err := a.saveHistoryEntry(values, count)
 	if err != nil {
 		return types.RecordResult{}, err
@@ -145,12 +301,14 @@ func (a *App) ConfirmTimedRecord(date string, values types.MonsterFormValues) (t
 	if _, err := domain.ValidateMonsterForm(values); err != nil {
 		return types.RecordResult{}, err
 	}
-	elapsed := a.timer.Stop().ElapsedMs
+	elapsed := a.stopTimer().ElapsedMs
 	result, err := a.appendMonster(date, values, elapsed)
 	if err != nil {
 		return types.RecordResult{}, err
 	}
 	result.Message = messageTimerConfirm
+	// 计时结束通知（结束并记录成功即计时闭环）
+	a.notifyIfEnabled(a.currentSettings().NotifyOnTimerEnd, messageTimerConfirm)
 	return result, nil
 }
 
@@ -312,23 +470,65 @@ func (a *App) GetSummary(date string, query types.SummaryFormQuery) (types.Summa
 
 // #region 计时器
 
+// startTimer 开始计时并同步快照到浮窗
+func (a *App) startTimer() types.TimerState {
+	state := a.timer.Start()
+	a.persistTimerState()
+	return state
+}
+
+// pauseTimer 暂停计时并同步快照到浮窗
+func (a *App) pauseTimer() types.TimerState {
+	state := a.timer.Pause()
+	a.persistTimerState()
+	return state
+}
+
+// resumeTimer 继续计时并同步快照到浮窗
+func (a *App) resumeTimer() types.TimerState {
+	state := a.timer.Resume()
+	a.persistTimerState()
+	return state
+}
+
+// stopTimer 停止计时并同步快照到浮窗
+func (a *App) stopTimer() types.TimerState {
+	state := a.timer.Stop()
+	a.persistTimerState()
+	return state
+}
+
+// resetTimer 重置计时器并同步快照到浮窗
+func (a *App) resetTimer() types.TimerState {
+	state := a.timer.Reset()
+	a.persistTimerState()
+	return state
+}
+
 // TimerStart 开始计时
-func (a *App) TimerStart() types.TimerState { return a.timer.Start() }
+func (a *App) TimerStart() types.TimerState { return a.startTimer() }
 
 // TimerPause 暂停计时
-func (a *App) TimerPause() types.TimerState { return a.timer.Pause() }
+func (a *App) TimerPause() types.TimerState { return a.pauseTimer() }
 
 // TimerResume 继续计时
-func (a *App) TimerResume() types.TimerState { return a.timer.Resume() }
+func (a *App) TimerResume() types.TimerState { return a.resumeTimer() }
 
 // TimerStop 停止计时并返回最终用时
-func (a *App) TimerStop() types.TimerState { return a.timer.Stop() }
+func (a *App) TimerStop() types.TimerState { return a.stopTimer() }
 
 // TimerReset 重置计时器（取消记录）
-func (a *App) TimerReset() types.TimerState { return a.timer.Reset() }
+func (a *App) TimerReset() types.TimerState { return a.resetTimer() }
 
-// TimerGetState 获取计时器当前状态快照
-func (a *App) TimerGetState() types.TimerState { return a.timer.State() }
+// TimerGetState 获取计时器当前状态快照（浮窗进程读取主进程落盘的快照）
+func (a *App) TimerGetState() types.TimerState {
+	if a.floatingOnly {
+		if runtimeState, err := a.store.LoadTimerState(); err == nil && runtimeState != nil {
+			return runtimeState.TimerState
+		}
+	}
+	return a.timer.State()
+}
 
 // #endregion
 
@@ -625,6 +825,230 @@ func (a *App) ApplyGuajidiImport(data types.GuajidiTransferData) (string, error)
 		return "", err
 	}
 	return messageTransferImportSuccess, nil
+}
+
+// #endregion
+
+// #region 设置与全局快捷键
+
+// GetSettings 读取当前设置（含默认合并结果）
+func (a *App) GetSettings() (types.Settings, error) {
+	return a.currentSettings(), nil
+}
+
+// SaveSettings 校验并保存设置，随后重注册全局快捷键（浮窗坐标与重置标记以 Go 侧最新值为准）
+func (a *App) SaveSettings(next types.Settings) (types.Settings, error) {
+	validated, err := domain.ValidateSettings(next)
+	if err != nil {
+		return types.Settings{}, err
+	}
+	a.settingsMu.Lock()
+	validated.FloatingX = a.settings.FloatingX
+	validated.FloatingY = a.settings.FloatingY
+	validated.FloatingResetAt = a.settings.FloatingResetAt
+	a.settings = validated
+	a.settingsMu.Unlock()
+	if err := a.store.SaveSettings(validated); err != nil {
+		return types.Settings{}, err
+	}
+	if err := a.registerHotkeys(); err != nil {
+		return types.Settings{}, err
+	}
+	return validated, nil
+}
+
+// SetTimerFormSnapshot 同步前端表单快照（快捷键与浮窗的结束并记录数据源；nil 视为无效）
+func (a *App) SetTimerFormSnapshot(values *types.MonsterFormValues) {
+	a.snapshotMu.Lock()
+	if values == nil {
+		a.hasSnapshot = false
+	} else {
+		a.formSnapshot = *values
+		a.hasSnapshot = true
+	}
+	a.snapshotMu.Unlock()
+	// 锁外落盘，供浮窗进程实时展示当前名称与数量（persistTimerState 内部会再次读取快照锁）
+	a.persistTimerState()
+}
+
+// GetFormSnapshot 获取当前表单快照（浮窗进程读取主进程落盘的快照）
+func (a *App) GetFormSnapshot() *types.MonsterFormValues {
+	if a.floatingOnly {
+		if runtimeState, err := a.store.LoadTimerState(); err == nil && runtimeState != nil {
+			return runtimeState.FormSnapshot
+		}
+		return nil
+	}
+	values, ok := a.readSnapshot()
+	if !ok {
+		return nil
+	}
+	return &values
+}
+
+// readSnapshot 读取表单快照（未同步时返回失败）
+func (a *App) readSnapshot() (types.MonsterFormValues, bool) {
+	a.snapshotMu.Lock()
+	defer a.snapshotMu.Unlock()
+	return a.formSnapshot, a.hasSnapshot
+}
+
+// startTimerBySnapshot 校验表单快照后开始计时（全局快捷键与浮窗共用）
+func (a *App) startTimerBySnapshot() (types.TimerState, error) {
+	values, ok := a.readSnapshot()
+	if !ok {
+		return types.TimerState{}, errors.New(messageFormIncomplete)
+	}
+	if _, err := domain.ValidateMonsterForm(values); err != nil {
+		return types.TimerState{}, err
+	}
+	return a.startTimer(), nil
+}
+
+// TimerStartBySnapshot 快照驱动开始计时（浮窗面板调用）
+func (a *App) TimerStartBySnapshot() (types.TimerState, error) {
+	return a.startTimerBySnapshot()
+}
+
+// TimerStopBySnapshot 快照驱动结束并记录（浮窗面板调用，与快捷键结束同路径）
+func (a *App) TimerStopBySnapshot() (types.RecordResult, error) {
+	values, ok := a.readSnapshot()
+	if !ok {
+		return types.RecordResult{}, errors.New(messageFormIncomplete)
+	}
+	return a.ConfirmTimedRecord(domain.GameDateString(time.Now()), values)
+}
+
+// handleHotkeyAction 全局快捷键分发（运行于热键管理 goroutine）
+func (a *App) handleHotkeyAction(actionID uint32) {
+	notifyHotkey := a.currentSettings().NotifyOnHotkey
+	switch actionID {
+	case hotkey.ActionTimerStart:
+		if _, err := a.startTimerBySnapshot(); err != nil {
+			a.notifyIfEnabled(notifyHotkey, err.Error())
+			return
+		}
+		a.notifyIfEnabled(notifyHotkey, messageTimerStart)
+	case hotkey.ActionTimerPauseResume:
+		mode := a.timer.State().Mode
+		if mode == types.TimerModeRunning {
+			a.pauseTimer()
+			a.notifyIfEnabled(notifyHotkey, messageHotkeyPaused)
+			return
+		}
+		if mode == types.TimerModePaused {
+			a.resumeTimer()
+			a.notifyIfEnabled(notifyHotkey, messageHotkeyResumed)
+		}
+	case hotkey.ActionTimerStop:
+		// 结束并记录：计时结束与上限通知在记录链路内统一触发
+		if _, err := a.TimerStopBySnapshot(); err != nil {
+			a.notifyIfEnabled(notifyHotkey, err.Error())
+		}
+	}
+}
+
+// GetWindowMode 窗口模式信息（前端启动时确定渲染形态：浮窗子进程渲染浮窗，主进程渲染主界面）
+func (a *App) GetWindowMode() types.WindowModeInfo {
+	return types.WindowModeInfo{Floating: a.floatingOnly, Version: appVersion}
+}
+
+// SetFloatingMode 开启或关闭独立浮窗子进程（无需重启主程序）
+func (a *App) SetFloatingMode(enabled bool) (string, error) {
+	a.settingsMu.Lock()
+	if a.settings.FloatingMode == enabled {
+		a.settingsMu.Unlock()
+		return messageWindowModeUnchanged, nil
+	}
+	previous := a.settings
+	a.settings.FloatingMode = enabled
+	next := a.settings
+	a.settingsMu.Unlock()
+	if err := a.store.SaveSettings(next); err != nil {
+		return "", err
+	}
+	if !enabled {
+		a.stopFloatingWindow()
+		return messageFloatingDisabled, nil
+	}
+	if err := a.startFloatingWindow(); err != nil {
+		// 拉起失败回滚设置，避免设置页显示已开启但实际无浮窗
+		a.settingsMu.Lock()
+		a.settings = previous
+		a.settingsMu.Unlock()
+		_ = a.store.SaveSettings(previous)
+		return "", err
+	}
+	return messageFloatingEnabled, nil
+}
+
+// SetFloatingClickThrough 设置浮窗鼠标穿透（浮窗进程看门狗检测设置变更后原生生效）
+func (a *App) SetFloatingClickThrough(enabled bool) (types.Settings, error) {
+	a.settingsMu.Lock()
+	a.settings.FloatingClickThrough = enabled
+	next := a.settings
+	a.settingsMu.Unlock()
+	if err := a.store.SaveSettings(next); err != nil {
+		return types.Settings{}, err
+	}
+	if a.floatingOnly {
+		if err := floating.SetClickThrough(enabled); err != nil {
+			return types.Settings{}, err
+		}
+	}
+	return next, nil
+}
+
+// ResetFloatingPosition 重置浮窗位置为居中（浮窗进程检测 FloatingResetAt 变更后执行居中）
+func (a *App) ResetFloatingPosition() error {
+	a.settingsMu.Lock()
+	a.settings.FloatingX = -1
+	a.settings.FloatingY = -1
+	a.settings.FloatingResetAt = time.Now().UnixMilli()
+	next := a.settings
+	a.settingsMu.Unlock()
+	if err := a.store.SaveSettings(next); err != nil {
+		return err
+	}
+	if a.floatingOnly && a.ctx != nil {
+		runtime.WindowCenter(a.ctx)
+	}
+	return nil
+}
+
+// GetWindowPosition 获取当前窗口左上角坐标（相对当前屏幕可见区域左上角）
+func (a *App) GetWindowPosition() domain.WindowPosition {
+	if a.ctx == nil {
+		return domain.WindowPosition{}
+	}
+	x, y := runtime.WindowGetPosition(a.ctx)
+	return domain.WindowPosition{X: x, Y: y}
+}
+
+// SetWindowPosition 实时移动当前窗口（拖动过程中高频调用，不写磁盘）
+func (a *App) SetWindowPosition(x int, y int) {
+	if a.ctx == nil {
+		return
+	}
+	runtime.WindowSetPosition(a.ctx, x, y)
+}
+
+// UpdateFloatingPosition 拖动结束时持久化浮窗位置（先读磁盘最新设置合并，避免覆盖主进程刚保存的配置）
+func (a *App) UpdateFloatingPosition(x int, y int) error {
+	next := a.currentSettings()
+	if stored, err := a.store.LoadSettings(); err == nil && stored != nil {
+		next = domain.MergeSettings(*stored)
+	}
+	next.FloatingX = x
+	next.FloatingY = y
+	if err := a.store.SaveSettings(next); err != nil {
+		return err
+	}
+	a.settingsMu.Lock()
+	a.settings.FloatingX = x
+	a.settings.FloatingY = y
+	a.settingsMu.Unlock()
+	return nil
 }
 
 // #endregion

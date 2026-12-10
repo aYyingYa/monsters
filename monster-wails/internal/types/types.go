@@ -249,6 +249,15 @@ type TimerState struct {
 	SnapshotAt int64 `json:"snapshotAt"`
 }
 
+// TimerRuntimeState 计时器运行时状态（主进程持久化，供浮窗进程同步与存活检测）
+type TimerRuntimeState struct {
+	TimerState
+	// HeartbeatAt 主进程心跳时间戳（Unix 毫秒）
+	HeartbeatAt int64 `json:"heartbeatAt"`
+	// FormSnapshot 当前表单快照（浮窗展示名称与数量用，nil 表示未同步）
+	FormSnapshot *MonsterFormValues `json:"formSnapshot,omitempty"`
+}
+
 // #endregion
 
 // #region 记录操作结果

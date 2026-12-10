@@ -1,0 +1,58 @@
+.settings {
+  background: #343434;
+  padding: 20px;
+  width: 100%;
+  height: 100%;
+  overflow: auto;
+
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+    height: 0;
+    width: 0;
+  }
+
+  .title {
+    margin: 0 0 16px;
+    color: #d9d9d9;
+  }
+
+  .loadingWrap {
+    display: flex;
+    justify-content: center;
+    padding: 60px 0;
+  }
+
+  .recorderRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+
+    &:last-child {
+      margin-bottom: 0;
+    }
+  }
+
+  .recorderLabel {
+    color: #d9d9d9;
+  }
+
+  .switchRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+
+    &:last-child {
+      margin-bottom: 0;
+    }
+  }
+
+  .version {
+    display: block;
+    text-align: center;
+  }
+}

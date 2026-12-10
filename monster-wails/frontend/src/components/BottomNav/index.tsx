@@ -1,6 +1,7 @@
 import type { BottomNavProps } from "./type";
-import { GUAJIDI_PATH, HOME_PATH, navigateTo } from "../../router/hashRouter";
-import { HomeOutlined, IdcardOutlined } from "@ant-design/icons";
+import { GUAJIDI_PATH, HOME_PATH, SETTINGS_PATH, navigateTo } from "../../router/hashRouter";
+import { HomeOutlined, IdcardOutlined, SettingOutlined } from "@ant-design/icons";
+import { SETTINGS_PAGE_TITLE } from "../../configs";
 import React from "react";
 import styles from "./index.module.less";
 
@@ -37,6 +38,7 @@ const BottomNav: React.FC<BottomNavProps> = (props) => {
     navItems: NavItem[] = [
       { icon: <HomeOutlined />, label: "锄地", path: HOME_PATH },
       { icon: <IdcardOutlined />, label: "呱唧地", path: GUAJIDI_PATH },
+      { icon: <SettingOutlined />, label: SETTINGS_PAGE_TITLE, path: SETTINGS_PATH },
     ];
 
   // #region 渲染

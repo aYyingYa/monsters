@@ -1,0 +1,146 @@
+package domain
+
+import (
+	"errors"
+	"fmt"
+	"sort"
+	"strings"
+
+	"monster-wails/internal/types"
+)
+
+// #region 设置默认值与校验
+
+const (
+	// hotkeySeparator 快捷键组合分隔符
+	hotkeySeparator = "+"
+)
+
+// hotkeyModifierSet 合法修饰键集合
+var hotkeyModifierSet = map[string]struct{}{
+	"Ctrl": {}, "Alt": {}, "Shift": {}, "Meta": {},
+}
+
+// ErrHotkeyDuplicate 多个动作绑定了相同快捷键
+var ErrHotkeyDuplicate = errors.New("快捷键被多个动作占用")
+
+// ErrHotkeyInvalid 快捷键格式非法
+var ErrHotkeyInvalid = errors.New("快捷键格式非法")
+
+// DefaultSettings 返回默认设置（三个计时动作默认 Ctrl+F1/F2/F3，通知全开）
+func DefaultSettings() types.Settings {
+	return types.Settings{
+		Hotkeys: map[types.HotkeyAction]types.HotkeyBinding{
+			types.HotkeyActionTimerStart:       "Ctrl+F1",
+			types.HotkeyActionTimerPauseResume: "Ctrl+F2",
+			types.HotkeyActionTimerStop:        "Ctrl+F3",
+		},
+		NotifyOnHotkey:       true,
+		NotifyOnTimerEnd:     true,
+		NotifyOnLimitReached: true,
+		FloatingMode:         false,
+		FloatingX:            -1,
+		FloatingY:            -1,
+	}
+}
+
+// NormalizeHotkey 规范化快捷键字符串：修饰键按 Ctrl/Alt/Shift/Meta 排序，主键大写
+func NormalizeHotkey(binding types.HotkeyBinding) (types.HotkeyBinding, error) {
+	parts := strings.Split(string(binding), hotkeySeparator)
+	if len(parts) < 2 {
+		return "", fmt.Errorf("%w：至少需要修饰键与主键", ErrHotkeyInvalid)
+	}
+	mainKey := strings.ToUpper(strings.TrimSpace(parts[len(parts)-1]))
+	if !isHotkeyMainKey(mainKey) {
+		return "", fmt.Errorf("%w：主键仅支持 F1-F12、0-9、A-Z", ErrHotkeyInvalid)
+	}
+	modifiers := map[string]struct{}{}
+	for _, item := range parts[:len(parts)-1] {
+		modifier := strings.TrimSpace(item)
+		if modifier == "" {
+			continue
+		}
+		// 修饰键大小写归一化（alt/ALT → Alt）
+		modifier = strings.ToUpper(modifier[:1]) + strings.ToLower(modifier[1:])
+		if _, ok := hotkeyModifierSet[modifier]; !ok {
+			return "", fmt.Errorf("%w：修饰键仅支持 Ctrl/Alt/Shift/Meta", ErrHotkeyInvalid)
+		}
+		modifiers[modifier] = struct{}{}
+	}
+	if len(modifiers) == 0 {
+		return "", fmt.Errorf("%w：至少需要一个修饰键", ErrHotkeyInvalid)
+	}
+	ordered := make([]string, 0, len(modifiers))
+	for _, name := range []string{"Ctrl", "Alt", "Shift", "Meta"} {
+		if _, ok := modifiers[name]; ok {
+			ordered = append(ordered, name)
+		}
+	}
+	return types.HotkeyBinding(strings.Join(append(ordered, mainKey), hotkeySeparator)), nil
+}
+
+// isHotkeyMainKey 主键合法性：F1-F12、0-9、A-Z
+func isHotkeyMainKey(key string) bool {
+	if len(key) == 1 {
+		return (key[0] >= '0' && key[0] <= '9') || (key[0] >= 'A' && key[0] <= 'Z')
+	}
+	if len(key) == 2 && key[0] == 'F' && key[1] >= '1' && key[1] <= '9' {
+		return true
+	}
+	if len(key) == 3 && key[0] == 'F' && key[1] == '1' && key[2] >= '0' && key[2] <= '2' {
+		return true
+	}
+	return false
+}
+
+// MergeSettings 将已持久化的设置合并到默认值上（缺失动作回退默认绑定，其余字段以存储为准）
+func MergeSettings(stored types.Settings) types.Settings {
+	merged := DefaultSettings()
+	if stored.Hotkeys == nil {
+		stored.Hotkeys = map[types.HotkeyAction]types.HotkeyBinding{}
+	}
+	for action, binding := range stored.Hotkeys {
+		merged.Hotkeys[action] = binding
+	}
+	merged.NotifyOnHotkey = stored.NotifyOnHotkey
+	merged.NotifyOnTimerEnd = stored.NotifyOnTimerEnd
+	merged.NotifyOnLimitReached = stored.NotifyOnLimitReached
+	merged.FloatingMode = stored.FloatingMode
+	merged.FloatingClickThrough = stored.FloatingClickThrough
+	merged.FloatingX = stored.FloatingX
+	merged.FloatingY = stored.FloatingY
+	merged.FloatingResetAt = stored.FloatingResetAt
+	return merged
+}
+
+// ValidateSettings 校验设置：格式规范化 + 非空绑定查重
+func ValidateSettings(settings types.Settings) (types.Settings, error) {
+	seen := map[types.HotkeyBinding]types.HotkeyAction{}
+	normalized := map[types.HotkeyAction]types.HotkeyBinding{}
+	actions := make([]string, 0, len(settings.Hotkeys))
+	for action := range settings.Hotkeys {
+		actions = append(actions, string(action))
+	}
+	sort.Strings(actions)
+	for _, actionName := range actions {
+		action := types.HotkeyAction(actionName)
+		binding := settings.Hotkeys[action]
+		if binding == "" {
+			normalized[action] = ""
+			continue
+		}
+		norm, err := NormalizeHotkey(binding)
+		if err != nil {
+			return types.Settings{}, err
+		}
+		if owner, exists := seen[norm]; exists {
+			return types.Settings{}, fmt.Errorf("%w：%s 与 %s 同为 %s", ErrHotkeyDuplicate, owner, action, norm)
+		}
+		seen[norm] = action
+		normalized[action] = norm
+	}
+	settings.Hotkeys = normalized
+	return settings, nil
+}
+
+// #endregion

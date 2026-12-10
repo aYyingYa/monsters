@@ -6,6 +6,8 @@ const
   HOME_PATH = "/home",
   /** 呱唧地页面路径 */
   GUAJIDI_PATH = "/guajidi",
+  /** 设置页面路径 */
+  SETTINGS_PATH = "/settings",
   /**
    * 读取当前 hash 路由路径（无 hash 时视为根路径）
    * @returns 以 / 开头的路由路径
@@ -56,4 +58,4 @@ const
   };
 // #endregion
 
-export { GUAJIDI_PATH, HOME_PATH, navigateTo, resolveRoutePath, useHashPath };
+export { GUAJIDI_PATH, HOME_PATH, SETTINGS_PATH, navigateTo, resolveRoutePath, useHashPath };

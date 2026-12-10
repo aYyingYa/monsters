@@ -1,0 +1,203 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"os"
+	"os/exec"
+	"time"
+
+	"github.com/wailsapp/wails/v2/pkg/runtime"
+
+	"monster-wails/internal/domain"
+	"monster-wails/internal/floating"
+	"monster-wails/internal/types"
+)
+
+// #region 浮窗进程常量
+
+const (
+	// floatingArg 浮窗子进程启动参数
+	floatingArg = "--floating"
+	// heartbeatInterval 主进程心跳写入间隔
+	heartbeatInterval = 2 * time.Second
+	// floatingWatchInterval 浮窗进程监听主进程心跳与设置变更的间隔
+	floatingWatchInterval = 500 * time.Millisecond
+	// heartbeatTimeoutMs 主进程心跳超时阈值（超时后浮窗自动退出，避免孤儿窗口）
+	heartbeatTimeoutMs = 6000
+)
+
+// errFloatingUnavailable 浮窗子进程可执行文件不可用
+var errFloatingUnavailable = errors.New("浮窗程序路径获取失败")
+
+// #endregion
+
+// #region 浮窗进程生命周期（主进程侧）
+
+// isFloatingProcess 判断当前进程是否为浮窗子进程
+func isFloatingProcess() bool {
+	for _, arg := range os.Args[1:] {
+		if arg == floatingArg {
+			return true
+		}
+	}
+	return false
+}
+
+// startMainServices 主进程启动：写入初始计时快照与心跳，并按设置恢复浮窗
+func (a *App) startMainServices() {
+	a.persistTimerState()
+	go a.runHeartbeat()
+	if a.currentSettings().FloatingMode {
+		if err := a.startFloatingWindow(); err != nil {
+			println("恢复浮窗失败:", err.Error())
+		}
+	}
+}
+
+// startFloatingWindow 拉起浮窗子进程（幂等：已在运行时不重复拉起）
+func (a *App) startFloatingWindow() error {
+	a.floatingMu.Lock()
+	defer a.floatingMu.Unlock()
+	if a.floatingCmd != nil {
+		return nil
+	}
+	executable, err := os.Executable()
+	if err != nil {
+		return errFloatingUnavailable
+	}
+	cmd := exec.Command(executable, floatingArg)
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	a.floatingCmd = cmd
+	// 子进程退出后回收句柄并清空引用，允许再次开启
+	go func() {
+		_ = cmd.Wait()
+		a.floatingMu.Lock()
+		if a.floatingCmd == cmd {
+			a.floatingCmd = nil
+		}
+		a.floatingMu.Unlock()
+	}()
+	return nil
+}
+
+// stopFloatingWindow 关闭浮窗子进程（未运行时为空操作）
+func (a *App) stopFloatingWindow() {
+	a.floatingMu.Lock()
+	defer a.floatingMu.Unlock()
+	if a.floatingCmd == nil || a.floatingCmd.Process == nil {
+		return
+	}
+	_ = a.floatingCmd.Process.Kill()
+	a.floatingCmd = nil
+}
+
+// stopServices 停止心跳与浮窗子进程（主进程关闭前调用）
+func (a *App) stopServices() {
+	a.stopOnce.Do(func() {
+		if a.stopSync != nil {
+			close(a.stopSync)
+		}
+	})
+	if !a.floatingOnly {
+		a.stopFloatingWindow()
+	}
+}
+
+// #endregion
+
+// #region 计时状态持久化与心跳（主进程侧）
+
+// persistTimerState 将当前计时快照与心跳落盘，供浮窗进程读取（浮窗进程不写，避免覆盖主进程状态）
+func (a *App) persistTimerState() {
+	if a.floatingOnly {
+		return
+	}
+	state := types.TimerRuntimeState{
+		TimerState:  a.timer.State(),
+		HeartbeatAt: time.Now().UnixMilli(),
+	}
+	if values, ok := a.readSnapshot(); ok {
+		state.FormSnapshot = &values
+	}
+	if err := a.store.SaveTimerState(state); err != nil {
+		println("保存计时状态失败:", err.Error())
+	}
+}
+
+// runHeartbeat 周期性刷新主进程心跳
+func (a *App) runHeartbeat() {
+	ticker := time.NewTicker(heartbeatInterval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-a.stopSync:
+			return
+		case <-ticker.C:
+			a.persistTimerState()
+		}
+	}
+}
+
+// #endregion
+
+// #region 浮窗进程同步看门狗（浮窗进程侧）
+
+// startFloatingServices 浮窗进程启动：置顶、恢复位置、应用穿透并启动看门狗
+func (a *App) startFloatingServices(ctx context.Context) {
+	floating.ConfigureWindow()
+	runtime.WindowSetAlwaysOnTop(ctx, true)
+	settings := a.currentSettings()
+	if settings.FloatingX >= 0 && settings.FloatingY >= 0 {
+		runtime.WindowSetPosition(ctx, settings.FloatingX, settings.FloatingY)
+	} else {
+		runtime.WindowCenter(ctx)
+	}
+	if settings.FloatingClickThrough {
+		if err := floating.SetClickThrough(true); err != nil {
+			println("应用浮窗鼠标穿透失败:", err.Error())
+		}
+	}
+	go a.watchMainProcess(ctx, settings.FloatingResetAt, settings.FloatingClickThrough)
+}
+
+// watchMainProcess 监听主进程心跳与浮窗设置变更（重置位置 / 鼠标穿透）
+func (a *App) watchMainProcess(ctx context.Context, lastResetAt int64, lastClickThrough bool) {
+	ticker := time.NewTicker(floatingWatchInterval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-a.stopSync:
+			return
+		case <-ticker.C:
+			runtimeState, err := a.store.LoadTimerState()
+			if err != nil || runtimeState == nil || time.Now().UnixMilli()-runtimeState.HeartbeatAt > heartbeatTimeoutMs {
+				runtime.Quit(ctx)
+				return
+			}
+			stored, err := a.store.LoadSettings()
+			if err != nil || stored == nil {
+				continue
+			}
+			next := domain.MergeSettings(*stored)
+			a.settingsMu.Lock()
+			a.settings.FloatingResetAt = next.FloatingResetAt
+			a.settings.FloatingClickThrough = next.FloatingClickThrough
+			a.settingsMu.Unlock()
+			if next.FloatingResetAt != lastResetAt {
+				lastResetAt = next.FloatingResetAt
+				runtime.WindowCenter(ctx)
+			}
+			if next.FloatingClickThrough != lastClickThrough {
+				lastClickThrough = next.FloatingClickThrough
+				if err := floating.SetClickThrough(lastClickThrough); err != nil {
+					println("切换浮窗鼠标穿透失败:", err.Error())
+				}
+			}
+		}
+	}
+}
+
+// #endregion

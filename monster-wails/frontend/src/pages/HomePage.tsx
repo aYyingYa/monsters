@@ -1,13 +1,15 @@
 import { Divider, Form } from "antd";
 import { FormItems, MonsterCountSummary } from "../components";
-import React from "react";
 import DateFileSelect from "../components/DateFileSelect";
 import DataTransferButtons from "../components/DataTransferButtons";
 import MonsterEditModal from "../components/MonsterEditModal";
 import MonsterTable from "../components/MonsterTable";
+import React, { useEffect } from "react";
 import useMonsterPage from "../hooks/useMonsterPage";
 import styles from "./HomePage.module.less";
-import { TRANSFER_KIND_CHUDI } from "../configs";
+import { DEFAULT_MONSTER_TYPE, TRANSFER_KIND_CHUDI } from "../configs";
+import type { FormValues } from "../types/App";
+import { setTimerFormSnapshot } from "../services/wailsBridge";
 
 // #region 锄地首页组件
 /**
@@ -48,14 +50,35 @@ const HomePage: React.FC = () => {
     onTableChange,
     onUpdateCount,
     onUpdateRecord,
-  } = useMonsterPage();
+  } = useMonsterPage(),
+  // Form.useWatch 同时响应用户输入与级联 setFieldsValue（onValuesChange 不响应编程式回填）
+  watchedType = Form.useWatch("type", form),
+  watchedName = Form.useWatch("name", form),
+  watchedCount = Form.useWatch("count", form),
+  watchedIsInCurrentWorld = Form.useWatch("isInCurrentWorld", form);
+
+  // 表单字段变化时同步快照到 Go 侧（全局快捷键与浮窗名称/数量的数据源）
+  useEffect(() => {
+    const snapshot: FormValues = {
+      count: watchedCount ?? "",
+      isInCurrentWorld: watchedIsInCurrentWorld ?? false,
+      name: watchedName ?? "",
+      type: watchedType ?? DEFAULT_MONSTER_TYPE,
+    };
+    setTimerFormSnapshot(snapshot).catch((): void => {
+      // 快照同步失败不阻塞表单交互，快捷键/浮窗操作时会提示表单未填
+    });
+  }, [watchedType, watchedName, watchedCount, watchedIsInCurrentWorld]);
   // #endregion
 
   // #region 渲染
   return (
     <div className={styles.home}>
       <MonsterCountSummary summary={summary} />
-        <Form form={form} layout="vertical">
+        <Form
+          form={form}
+          layout="vertical"
+        >
           <FormItems
             elapsedMs={elapsedMs}
             formDefaults={formDefaults}

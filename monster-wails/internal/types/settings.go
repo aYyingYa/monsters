@@ -1,0 +1,51 @@
+package types
+
+// #region 设置模型
+
+// HotkeyAction 全局快捷键动作标识
+type HotkeyAction string
+
+const (
+	// HotkeyActionTimerStart 开始计时
+	HotkeyActionTimerStart HotkeyAction = "timerStart"
+	// HotkeyActionTimerPauseResume 暂停/继续计时
+	HotkeyActionTimerPauseResume HotkeyAction = "timerPauseResume"
+	// HotkeyActionTimerStop 结束并记录
+	HotkeyActionTimerStop HotkeyAction = "timerStop"
+)
+
+// HotkeyBinding 快捷键绑定（空串表示未绑定）。
+// 格式："Ctrl+Alt+F3"，修饰键 Ctrl/Alt/Shift/Meta 组合 + F1-F12 / 0-9 / A-Z
+type HotkeyBinding string
+
+// Settings 应用设置（settings.json 持久化）
+type Settings struct {
+	// Hotkeys 动作到快捷键的映射（缺失动作回退默认绑定）
+	Hotkeys map[HotkeyAction]HotkeyBinding `json:"hotkeys"`
+	// NotifyOnHotkey 快捷键操作时系统通知
+	NotifyOnHotkey bool `json:"notifyOnHotkey"`
+	// NotifyOnTimerEnd 计时结束（结束并记录成功）时系统通知
+	NotifyOnTimerEnd bool `json:"notifyOnTimerEnd"`
+	// NotifyOnLimitReached 达到数量上限时系统通知
+	NotifyOnLimitReached bool `json:"notifyOnLimitReached"`
+	// FloatingMode 浮窗模式（独立无边框置顶子进程窗口）
+	FloatingMode bool `json:"floatingMode"`
+	// FloatingClickThrough 浮窗鼠标穿透（开启后浮窗不响应鼠标事件）
+	FloatingClickThrough bool `json:"floatingClickThrough"`
+	// FloatingX 浮窗窗口左上角 X 坐标（未设置时 -1 表示使用默认居中）
+	FloatingX int `json:"floatingX"`
+	// FloatingY 浮窗窗口左上角 Y 坐标（未设置时 -1 表示使用默认居中）
+	FloatingY int `json:"floatingY"`
+	// FloatingResetAt 浮窗位置重置时间戳（浮窗进程据此重新居中）
+	FloatingResetAt int64 `json:"floatingResetAt"`
+}
+
+// WindowModeInfo 窗口模式信息（前端启动时确定渲染形态）
+type WindowModeInfo struct {
+	// Floating 当前是否浮窗模式
+	Floating bool `json:"floating"`
+	// Version 应用版本号
+	Version string `json:"version"`
+}
+
+// #endregion

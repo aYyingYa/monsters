@@ -126,3 +126,33 @@ func TestStore_AccountsRoundTrip(t *testing.T) {
 }
 
 // #endregion
+
+// #region 计时器运行时状态存取测试
+
+func TestStore_TimerStateRoundTrip(t *testing.T) {
+	store := newTestStore(t)
+	empty, err := store.LoadTimerState()
+	if err != nil || empty != nil {
+		t.Errorf("空计时状态读取 = (%+v, %v)，期望 (nil, nil)", empty, err)
+	}
+	saved := types.TimerRuntimeState{
+		TimerState: types.TimerState{
+			Mode:       types.TimerModeRunning,
+			ElapsedMs:  1500,
+			SnapshotAt: 1720000000000,
+		},
+		HeartbeatAt: 1720000002000,
+	}
+	if err := store.SaveTimerState(saved); err != nil {
+		t.Fatalf("保存计时状态失败: %v", err)
+	}
+	loaded, err := store.LoadTimerState()
+	if err != nil || loaded == nil {
+		t.Fatalf("读取计时状态 = (%+v, %v)", loaded, err)
+	}
+	if *loaded != saved {
+		t.Errorf("计时状态读回 = %+v，期望 %+v", *loaded, saved)
+	}
+}
+
+// #endregion

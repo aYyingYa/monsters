@@ -166,6 +166,44 @@ export const
   SCREENSHOT_MIME_TYPE = "image/png",
   /** 截图像素比 */
   SCREENSHOT_PIXEL_RATIO = 2,
+  /** 设置页标题 */
+  SETTINGS_PAGE_TITLE = "设置",
+  /** 设置页-快捷键区块标题 */
+  SETTINGS_SECTION_HOTKEY = "全局快捷键",
+  /** 设置页-通知区块标题 */
+  SETTINGS_SECTION_NOTIFY = "系统通知",
+  /** 设置页-窗口区块标题 */
+  SETTINGS_SECTION_WINDOW = "窗口",
+  /** 设置页-开始计时快捷键标签 */
+  SETTINGS_HOTKEY_START_LABEL = "开始计时",
+  /** 设置页-暂停继续快捷键标签 */
+  SETTINGS_HOTKEY_PAUSE_LABEL = "暂停 / 继续",
+  /** 设置页-结束记录快捷键标签 */
+  SETTINGS_HOTKEY_STOP_LABEL = "结束并记录",
+  /** 设置页-录制按钮初始文案 */
+  SETTINGS_HOTKEY_RECORD_TEXT = "点击录制",
+  /** 设置页-录制中提示文案 */
+  SETTINGS_HOTKEY_RECORDING_TEXT = "按下快捷键…",
+  /** 设置页-清除绑定悬浮提示 */
+  SETTINGS_HOTKEY_CLEAR_TITLE = "右键清除绑定",
+  /** 设置页-快捷键操作通知开关标签 */
+  SETTINGS_NOTIFY_HOTKEY_LABEL = "快捷键操作反馈",
+  /** 设置页-计时结束通知开关标签 */
+  SETTINGS_NOTIFY_TIMER_END_LABEL = "计时结束",
+  /** 设置页-达到上限通知开关标签 */
+  SETTINGS_NOTIFY_LIMIT_LABEL = "达到上限提醒",
+  /** 设置页-浮窗模式开关标签 */
+  SETTINGS_FLOATING_LABEL = "浮窗模式",
+  /** 设置页-浮窗鼠标穿透开关标签 */
+  SETTINGS_FLOATING_CLICK_THROUGH_LABEL = "鼠标穿透",
+  /** 设置页-浮窗模式补充说明 */
+  SETTINGS_FLOATING_EXTRA = "开启后显示独立置顶小窗（不重启主程序），可按住左键拖动；穿透开启后浮窗不拦截鼠标",
+  /** 设置页-浮窗位置重置成功提示 */
+  SETTINGS_FLOATING_RESET_SUCCESS = "浮窗位置已重置",
+  /** 设置页-浮窗重置位置按钮文案 */
+  SETTINGS_FLOATING_RESET_TEXT = "重置浮窗位置",
+  /** 设置页-版本号前缀 */
+  SETTINGS_VERSION_PREFIX = "版本 ",
   /** 删除成功提示 */
   DELETE_SUCCESS_MESSAGE = "删除成功",
   /** 修改成功提示 */

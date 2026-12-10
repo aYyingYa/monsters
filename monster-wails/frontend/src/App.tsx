@@ -1,20 +1,27 @@
-import { GUAJIDI_PATH, HOME_PATH, resolveRoutePath, useHashPath } from "./router/hashRouter";
+import { GUAJIDI_PATH, HOME_PATH, SETTINGS_PATH, resolveRoutePath, useHashPath } from "./router/hashRouter";
 import BottomNav from "./components/BottomNav";
+import FloatingPanel from "./components/FloatingPanel";
 import GuajidiPage from "./pages/GuajidiPage";
 import HomePage from "./pages/HomePage";
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
+import SettingsPage from "./pages/SettingsPage";
 import styles from "./App.module.less";
+import type { WindowModeInfo } from "./types/settings";
+import { getWindowMode } from "./services/wailsBridge";
 
 // #region 应用主组件
+
 /**
- * 应用主组件：hash 路由 + 底部导航布局
+ * 应用主组件：按进程角色渲染浮窗或主界面（hash 路由 + 底部导航布局）
  * @returns 应用根组件
  */
 const App: React.FC = () => {
-  // #region 路由解析与默认重定向
+  // #region 路由解析、窗口模式与默认重定向
   const
     rawPath = useHashPath(),
-    path = resolveRoutePath(rawPath);
+    path = resolveRoutePath(rawPath),
+    /** 窗口模式（null 为加载中，期间展示启动占位） */
+    [windowMode, setWindowMode] = useState<WindowModeInfo | null>(null);
 
   // 根路径重定向到首页（替换 hash 触发重渲染）
   useEffect(() => {
@@ -22,20 +29,46 @@ const App: React.FC = () => {
       window.location.replace(`#${path}`);
     }
   }, [path, rawPath]);
+
+  // 启动时读取窗口模式，确定渲染形态（浮窗或主界面）
+  useEffect(() => {
+    getWindowMode()
+      .then(setWindowMode)
+      .catch(() => {
+        setWindowMode({ floating: false, version: "" });
+      });
+  }, []);
+
+  // 浮窗子进程为全透明纯文字形态，主界面保持默认深色背景
+  useEffect(() => {
+    const floating = windowMode !== null && windowMode.floating;
+    document.body.classList.toggle("floating-mode", floating);
+    return (): void => {
+      document.body.classList.remove("floating-mode");
+    };
+  }, [windowMode]);
   // #endregion
 
   // #region 渲染
+  if (windowMode === null) {
+    return <div className={styles.bootLoading} />;
+  }
+  if (windowMode.floating) {
+    return <FloatingPanel />;
+  }
   return (
     <div className={styles.layout}>
       <main className={styles.content}>
         {path === HOME_PATH && <HomePage />}
         {path === GUAJIDI_PATH && <GuajidiPage />}
+        {path === SETTINGS_PATH && <SettingsPage />}
       </main>
       <BottomNav activePath={path} />
     </div>
   );
   // #endregion
 };
+
 // #endregion
 
 export default App;

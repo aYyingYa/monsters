@@ -190,3 +190,98 @@ func TestApp_AccountFlow(t *testing.T) {
 }
 
 // #endregion
+
+// #region 浮窗位置与双进程同步测试
+
+func TestApp_FloatingPositionAndSettings(t *testing.T) {
+	app := newTestApp(t)
+	app.settings = domain.DefaultSettings()
+
+	if err := app.UpdateFloatingPosition(120, 80); err != nil {
+		t.Fatalf("UpdateFloatingPosition 失败: %v", err)
+	}
+	stored, err := app.store.LoadSettings()
+	if err != nil || stored == nil || stored.FloatingX != 120 || stored.FloatingY != 80 {
+		t.Fatalf("落库浮窗坐标 = (%+v, %v)，期望 (120, 80)", stored, err)
+	}
+
+	// 前端携带旧坐标保存快捷键时，不应覆盖刚拖动的浮窗位置
+	stale := domain.DefaultSettings()
+	stale.FloatingX = 0
+	stale.FloatingY = 0
+	if _, err := app.SaveSettings(stale); err != nil {
+		t.Fatalf("SaveSettings 失败: %v", err)
+	}
+	stored, _ = app.store.LoadSettings()
+	if stored.FloatingX != 120 || stored.FloatingY != 80 {
+		t.Errorf("保存设置后浮窗坐标 = (%d, %d)，期望保持 (120, 80)", stored.FloatingX, stored.FloatingY)
+	}
+
+	updated, err := app.SetFloatingClickThrough(true)
+	if err != nil || !updated.FloatingClickThrough {
+		t.Fatalf("SetFloatingClickThrough = (%+v, %v)，期望开启穿透", updated, err)
+	}
+	if err := app.ResetFloatingPosition(); err != nil {
+		t.Fatalf("ResetFloatingPosition 失败: %v", err)
+	}
+	stored, _ = app.store.LoadSettings()
+	if stored.FloatingX != -1 || stored.FloatingY != -1 || stored.FloatingResetAt <= 0 {
+		t.Errorf("重置后浮窗设置 = (%d, %d, %d)，期望 (-1, -1, >0)", stored.FloatingX, stored.FloatingY, stored.FloatingResetAt)
+	}
+	if !stored.FloatingClickThrough {
+		t.Errorf("重置位置不应改变鼠标穿透开关")
+	}
+}
+
+func TestApp_TimerStateSyncToFloating(t *testing.T) {
+	mainApp := newTestApp(t)
+	mainApp.settings = domain.DefaultSettings()
+	floatingApp := &App{store: mainApp.store, timer: domain.NewTimer(), floatingOnly: true}
+
+	mainApp.TimerStart()
+	state := floatingApp.TimerGetState()
+	if state.Mode != types.TimerModeRunning {
+		t.Fatalf("浮窗读取计时模式 = %q，期望 running", state.Mode)
+	}
+	runtimeState, err := mainApp.store.LoadTimerState()
+	if err != nil || runtimeState == nil || runtimeState.HeartbeatAt <= 0 {
+		t.Fatalf("主进程心跳未落盘: (%+v, %v)", runtimeState, err)
+	}
+
+	mainApp.TimerPause()
+	if got := floatingApp.TimerGetState().Mode; got != types.TimerModePaused {
+		t.Errorf("暂停后浮窗读取模式 = %q，期望 paused", got)
+	}
+
+	// 表单快照同步：主界面更新名称与数量后，浮窗进程可读取
+	formValues := eliteForm("浊水", "27")
+	mainApp.SetTimerFormSnapshot(&formValues)
+	snapshot := floatingApp.GetFormSnapshot()
+	if snapshot == nil || snapshot.Name != "浊水" || snapshot.Count != "27" {
+		t.Fatalf("浮窗读取表单快照 = (%+v)，期望 浊水 × 27", snapshot)
+	}
+	if mainSnapshot := mainApp.GetFormSnapshot(); mainSnapshot == nil || mainSnapshot.Name != "浊水" {
+		t.Errorf("主进程读取表单快照 = (%+v)，期望 浊水", mainSnapshot)
+	}
+
+	mainApp.SetTimerFormSnapshot(nil)
+	if got := floatingApp.GetFormSnapshot(); got != nil {
+		t.Errorf("清空快照后浮窗读取 = (%+v)，期望 nil", got)
+	}
+}
+
+func TestWindowOptionsFor(t *testing.T) {
+	floatingOptions := windowOptionsFor(true)
+	if floatingOptions.Width != floatingWindowWidth || floatingOptions.Height != 240 {
+		t.Errorf("浮窗尺寸 = %dx%d，期望 340x240", floatingOptions.Width, floatingOptions.Height)
+	}
+	if !floatingOptions.Frameless || !floatingOptions.DisableResize {
+		t.Errorf("浮窗应为无边框且禁止缩放: %+v", floatingOptions)
+	}
+	mainOptions := windowOptionsFor(false)
+	if mainOptions.Width != windowWidth || mainOptions.Height != windowHeight || mainOptions.Frameless {
+		t.Errorf("主窗口参数异常: %+v", mainOptions)
+	}
+}
+
+// #endregion

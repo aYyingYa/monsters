@@ -23,6 +23,12 @@
         <string>true</string>
         <key>NSHumanReadableCopyright</key>
         <string>{{.Info.Copyright}}</string>
+        <!-- 声明应用支持中文与英文本地化：系统打开/保存对话框将跟随用户系统语言显示（如 存储/取消/打开） -->
+        <key>CFBundleLocalizations</key>
+        <array>
+            <string>zh-Hans</string>
+            <string>en</string>
+        </array>
         {{if .Info.FileAssociations}}
         <key>CFBundleDocumentTypes</key>
         <array>

@@ -5,9 +5,51 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Monster 怪物计数器</title>
+    <style>
+      /* 启动与刷新加载动画：React 挂载前展示，挂载后自动替换，避免白屏闪烁 */
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        background: #121212;
+      }
+      .app-splash {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 16px;
+        width: 100vw;
+        height: 100vh;
+        background: #121212;
+      }
+      .app-splash-spinner {
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        border: 3px solid #303030;
+        border-top-color: #1677ff;
+        animation: app-splash-rotate 0.8s linear infinite;
+      }
+      .app-splash-text {
+        margin: 0;
+        color: #8c8c8c;
+        font: 14px/1.5 -apple-system, "PingFang SC", sans-serif;
+      }
+      @keyframes app-splash-rotate {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="app-splash">
+        <div class="app-splash-spinner"></div>
+        <p class="app-splash-text">Monster 怪物计数器加载中…</p>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

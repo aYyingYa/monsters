@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	goruntime "runtime"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -105,6 +106,8 @@ type App struct {
 	stopSync chan struct{}
 	// forceQuit 强制退出标记（托盘退出或用户确认直接关闭时置位，跳过隐藏至托盘拦截）
 	forceQuit atomic.Bool
+	// macWindowHooksInstalled macOS 窗口关闭原生钩子是否已接管（接管后 OnBeforeClose 仅代表退出应用）
+	macWindowHooksInstalled bool
 	// hotkeys 全局快捷键管理器
 	hotkeys hotkey.Manager
 	// snapshotMu 表单快照互斥锁
@@ -159,11 +162,7 @@ func (a *App) focusMainWindow() {
 	if a.ctx == nil || a.floatingOnly {
 		return
 	}
-	runtime.WindowUnminimise(a.ctx)
-	runtime.WindowShow(a.ctx)
-	// Windows 下通过短暂切换置顶将已有窗口带到前台
-	runtime.WindowSetAlwaysOnTop(a.ctx, true)
-	runtime.WindowSetAlwaysOnTop(a.ctx, false)
+	showAppWindow(a.ctx)
 }
 
 // currentSettings 读取当前设置快照（并发安全）
@@ -244,6 +243,10 @@ func (a *App) startup(ctx context.Context) {
 	}
 	a.startMainServices()
 	logStartup("startMainServices done")
+	if goruntime.GOOS == "darwin" {
+		a.macWindowHooksInstalled = windowutil.InstallMainWindowHooks(a.handleWindowCloseRequest, a.showMainWindow)
+		logStartup("installMainWindowHooks installed=%v", a.macWindowHooksInstalled)
+	}
 	// 延迟诊断：若前端因代理/网络拦截未触发 OnDomReady，也能记录主窗口真实状态
 	time.AfterFunc(2*time.Second, func() {
 		logStartup("delayed check (2s): main window state=%s", windowutil.DescribeMainWindow())
@@ -267,30 +270,37 @@ func (a *App) shutdown(ctx context.Context) {
 	a.stopServices()
 }
 
-// onBeforeClose Wails 窗口关闭前回调：按关闭行为配置决定直接退出、隐藏至托盘或弹窗询问
+// cleanupBeforeQuit 退出应用前停止心跳、浮窗子进程、全局快捷键并移除托盘图标
+func (a *App) cleanupBeforeQuit() {
+	a.forceQuit.Store(true)
+	a.stopServices()
+	if a.hotkeys != nil {
+		_ = a.hotkeys.Close()
+	}
+	tray.Stop()
+}
+
+// onBeforeClose Wails 关闭前回调：浮窗进程或已确认退出时清理并放行；macOS 接管窗口关闭后此处仅响应 Cmd+Q / Dock 退出；其他平台按关闭行为配置处理
 func (a *App) onBeforeClose(ctx context.Context) bool {
 	logStartup("OnBeforeClose called (floating=%v, forceQuit=%v)", a.floatingOnly, a.forceQuit.Load())
-	// 浮窗进程无托盘；已确认退出时执行完整资源清理后放行
 	if a.floatingOnly || a.forceQuit.Load() {
-		a.stopServices()
-		if a.hotkeys != nil {
-			_ = a.hotkeys.Close()
-		}
-		tray.Stop()
+		a.cleanupBeforeQuit()
+		return false
+	}
+	// macOS 窗口关闭按钮已由原生钩子接管，走到这里说明是 Cmd+Q / Dock 退出，直接退出应用
+	if a.macWindowHooksInstalled {
+		logStartup("OnBeforeClose: macOS explicit app quit")
+		a.cleanupBeforeQuit()
 		return false
 	}
 	settings := a.currentSettings()
 	if settings.RememberCloseAction {
 		if settings.CloseAction == types.CloseActionQuit {
-			a.stopServices()
-			if a.hotkeys != nil {
-				_ = a.hotkeys.Close()
-			}
-			tray.Stop()
+			a.cleanupBeforeQuit()
 			return false
 		}
 		logStartup("OnBeforeClose: hide main window to tray")
-		runtime.WindowHide(ctx)
+		hideAppWindow(ctx)
 		return true
 	}
 	// 未记住选择：拦截关闭，通知前端弹出行为确认框

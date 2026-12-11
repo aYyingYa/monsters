@@ -34,6 +34,7 @@ void startNativeTray(const void *pngBytes, int pngLen) {
 		NSImage *image = [[NSImage alloc] initWithData:data];
 		if (image != nil) {
 			image.template = YES;
+			image.size = NSMakeSize(18, 18);
 			monsterStatusItem.button.image = image;
 		} else {
 			monsterStatusItem.button.title = @"M";

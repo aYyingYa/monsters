@@ -15,31 +15,42 @@ import (
 // #region Windows 自动替换与重启
 
 const (
-	// processDetachFlags DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
-	processDetachFlags = 0x00000008 | 0x00000200
-	// windowsApplyScript Windows 替换重启批处理（等待主进程退出后覆盖 exe 并重启）
-	windowsApplyScript = `@echo off
-setlocal enabledelayedexpansion
-set "TARGET=%~1"
-set "SOURCE=%~2"
-set "APP_PID=%~3"
-set "RETRY=0"
-:wait_exit
-tasklist /FI "PID eq %APP_PID%" /NH | findstr /R /C:" %APP_PID% " >nul
-if not errorlevel 1 (
-  set /a RETRY+=1
-  if !RETRY! GEQ 60 goto copy_now
-  timeout /t 1 /nobreak >nul
-  goto wait_exit
+	// createNoWindow CREATE_NO_WINDOW：创建隐藏控制台（而非 DETACHED_PROCESS 无控制台），避免 CUI 子进程弹出黑框
+	createNoWindow = 0x08000000
+	// windowsApplyScript Windows PowerShell 替换重启脚本（直接等待进程句柄退出 + 覆盖重试，不依赖 tasklist/timeout 控制台命令）
+	windowsApplyScript = `param(
+    [Parameter(Mandatory=$true)][string]$TargetExe,
+    [Parameter(Mandatory=$true)][string]$SourceExe,
+    [Parameter(Mandatory=$true)][int]$AppPid,
+    [Parameter(Mandatory=$true)][string]$StagingDir
 )
-:copy_now
-copy /Y "%SOURCE%" "%TARGET%" >nul
-if errorlevel 1 (
-  start "" "%TARGET%"
-  exit /b 1
-)
-start "" "%TARGET%"
-del "%~f0" >nul 2>&1
+$ErrorActionPreference = "Stop"
+try {
+    $proc = Get-Process -Id $AppPid -ErrorAction SilentlyContinue
+    if ($null -ne $proc) {
+        $null = $proc.WaitForExit(60000)
+    }
+    $copied = $false
+    for ($i = 0; $i -lt 10; $i++) {
+        try {
+            Copy-Item -LiteralPath $SourceExe -Destination $TargetExe -Force -ErrorAction Stop
+            $copied = $true
+            break
+        } catch {
+            Start-Sleep -Milliseconds 500
+        }
+    }
+    if (-not $copied) {
+        throw "Copy-Item failed after retries"
+    }
+    Start-Process -FilePath $TargetExe
+    Remove-Item -LiteralPath $StagingDir -Recurse -Force -ErrorAction SilentlyContinue
+} catch {
+    if (Test-Path -LiteralPath $TargetExe) {
+        Start-Process -FilePath $TargetExe
+    }
+    exit 1
+}
 `
 )
 
@@ -53,7 +64,7 @@ func CanAutoApply() bool {
 	return strings.HasSuffix(lower, ".exe") && !strings.Contains(lower, "go-build")
 }
 
-// ApplyAndRestart 解压 Windows 更新包并启动后台替换脚本，调用方随后应退出应用
+// ApplyAndRestart 解压 Windows 更新包并以隐藏窗口启动 PowerShell 替换脚本，调用方随后应退出应用
 func ApplyAndRestart(stagedZipPath string) error {
 	if !CanAutoApply() {
 		return fmt.Errorf("开发运行模式不支持自动替换，请前往下载页更新")
@@ -74,15 +85,25 @@ func ApplyAndRestart(stagedZipPath string) error {
 		_ = os.RemoveAll(stagingDir)
 		return fmt.Errorf("更新包中未找到 monster.exe")
 	}
-	scriptPath := filepath.Join(stagingDir, "apply-update.bat")
+	scriptPath := filepath.Join(stagingDir, "apply-update.ps1")
 	if err := os.WriteFile(scriptPath, []byte(windowsApplyScript), 0o600); err != nil {
 		_ = os.RemoveAll(stagingDir)
 		return fmt.Errorf("写入更新脚本失败: %w", err)
 	}
-	cmd := exec.Command("cmd.exe", "/C", scriptPath, targetExe, newExe, strconv.Itoa(os.Getpid()))
+	cmd := exec.Command(
+		"powershell.exe",
+		"-NoProfile",
+		"-NonInteractive",
+		"-ExecutionPolicy", "Bypass",
+		"-File", scriptPath,
+		"-TargetExe", targetExe,
+		"-SourceExe", newExe,
+		"-AppPid", strconv.Itoa(os.Getpid()),
+		"-StagingDir", stagingDir,
+	)
 	cmd.SysProcAttr = &syscall.SysProcAttr{
 		HideWindow:    true,
-		CreationFlags: processDetachFlags,
+		CreationFlags: createNoWindow,
 	}
 	if err := cmd.Start(); err != nil {
 		_ = os.RemoveAll(stagingDir)

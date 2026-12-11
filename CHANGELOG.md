@@ -2,6 +2,11 @@
 
 本文件记录 Monster 怪物计数器桌面版的版本变更历史，版本号遵循语义化版本规范（`feat` 升 minor、`fix` 升 patch）。
 
+## [1.3.3] - 2026-12-11
+
+### 修复
+- 修复 Windows 自动更新下载后弹出黑色控制台窗口并卡死、未执行替换的问题：弃用无控制台模式下会弹窗卡死的 `tasklist | findstr | timeout` 批处理，改用 PowerShell `Process.WaitForExit` 等待进程退出、`Copy-Item` 重试覆盖并重启，并以 `CREATE_NO_WINDOW` 隐藏窗口启动，全程无黑框。
+
 ## [1.3.2] - 2026-12-11
 
 ### 新增

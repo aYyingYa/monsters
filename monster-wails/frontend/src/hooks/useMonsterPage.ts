@@ -9,12 +9,11 @@ import {
   TIMER_START_MESSAGE,
   ZERO,
 } from "../configs";
-import type { FormValues, Monster, SummaryResult } from "../types/App";
+import type { DishItem, FormValues, Monster, SummaryResult } from "../types/App";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Form, type TableProps } from "antd";
 import type { SortOrder } from "antd/es/table/interface";
 import {
-  cascadeOnTypeChange,
   confirmTimedRecord,
   deleteMonster,
   getSummary,
@@ -23,6 +22,7 @@ import {
   updateMonster,
 } from "../services/wailsBridge";
 import type { UseMonsterPageResult } from "./useMonsterPage.d";
+import useInitialFormSnapshot from "./useInitialFormSnapshot";
 import useMonsterHistory from "./useMonsterHistory";
 import useMonsterStorage from "./useMonsterStorage";
 import useMonsterTimer from "./useMonsterTimer";
@@ -47,7 +47,6 @@ const useMonsterPage = (): UseMonsterPageResult => {
     watchedType = Form.useWatch("type", form),
     watchedName = Form.useWatch("name", form),
     watchedCount = Form.useWatch("count", form),
-    formCascadeInitializedRef = useRef(false),
     prevTimerModeRef = useRef(monsterTimer.mode),
     /** 空函数：日期未就绪时的 effect 清理与桥接失败的静默兜底共用 */
     noopCleanup = (): void => {
@@ -128,6 +127,10 @@ const useMonsterPage = (): UseMonsterPageResult => {
       await monsterTimer.pauseTimer();
       message.success(TIMER_PAUSE_MESSAGE);
     },
+    handleResetTimer = async (): Promise<void> => {
+      await monsterTimer.resetTimer();
+      message.success(TIMER_CANCEL_MESSAGE);
+    },
     handleResumeTimer = async (): Promise<void> => {
       await monsterTimer.resumeTimer();
       message.success(TIMER_RESUME_MESSAGE);
@@ -135,6 +138,11 @@ const useMonsterPage = (): UseMonsterPageResult => {
     handleSelectDate = async (date: string): Promise<void> => {
       await monsterStorage.selectDate(date);
       message.success(`${SELECT_DATE_MESSAGE_PREFIX}${date}`);
+    },
+    /** 保存可点菜行字样与指定类型的可点菜配置（保留其他类型的可点菜项） */
+    handleSaveDishConfig = async (rowTitle: string, monsterType: MonsterType, items: DishItem[]): Promise<void> => {
+      const otherItems = monsterHistory.dishItems.filter((item) => item.type !== monsterType);
+      await monsterHistory.saveDishConfig(rowTitle, [...otherItems, ...items]);
     },
     handleStartTimer = async (): Promise<void> => {
       // 状态守卫：仅空闲状态允许开始，避免快捷键已启动后再次点击清零计时
@@ -184,22 +192,8 @@ const useMonsterPage = (): UseMonsterPageResult => {
     };
   // #endregion
 
-  // #region 初始化级联：历史加载完成后按级联值回填名称与数量（仅执行一次，静默不提示）
-  useEffect(() => {
-    if (monsterHistory.historyLoading || formCascadeInitializedRef.current) {
-      return;
-    }
-    formCascadeInitializedRef.current = true;
-    const currentType: MonsterType = form.getFieldValue("type") ?? DEFAULT_MONSTER_TYPE;
-    cascadeOnTypeChange(currentType)
-      .then((result) => {
-        form.setFieldsValue({
-          count: result.count,
-          name: result.name,
-        });
-      })
-      .catch(noopCleanup);
-  }, [form, monsterHistory.historyLoading]);
+  // #region 初始化表单：优先恢复上次持久化快照（切路由/重启不丢失），无快照时按级联默认值回填
+  useInitialFormSnapshot(form, monsterHistory.historyLoading);
   // #endregion
 
   // #region 同步当前选中日期到 Go 侧（快捷键结束记录落库日期与界面一致）
@@ -251,6 +245,8 @@ const useMonsterPage = (): UseMonsterPageResult => {
   return {
     activeDate,
     availableDates: monsterStorage.availableDates,
+    dishItems: monsterHistory.dishItems,
+    dishRowTitle: monsterHistory.dishRowTitle,
     editModalOpen,
     editMonster,
     elapsedMs: monsterTimer.elapsedMs,
@@ -269,7 +265,9 @@ const useMonsterPage = (): UseMonsterPageResult => {
     onPauseTimer: handlePauseTimer,
     onRemoveCount: monsterHistory.removeCount,
     onRemoveRecord: monsterHistory.removeMonsterRecord,
+    onResetTimer: handleResetTimer,
     onResumeTimer: handleResumeTimer,
+    onSaveDishConfig: handleSaveDishConfig,
     onSelectDate: handleSelectDate,
     onSetDefaultCount: monsterHistory.setDefaultCount,
     onSetDefaultName: monsterHistory.setDefaultName,

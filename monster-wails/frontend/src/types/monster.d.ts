@@ -122,6 +122,28 @@ export interface FormDefaults {
 }
 
 /**
+ * 可点菜配置项（与 Go types.DishItem 对应；页面仅展示 label，截图时展示 label/monsterName）
+ */
+export interface DishItem {
+  /**
+   * 唯一标识
+   */
+  id: string;
+  /**
+   * 所属怪物类型（决定展示在哪张统计卡片）
+   */
+  type: MonsterType;
+  /**
+   * 展示名称
+   */
+  label: string;
+  /**
+   * 对应主页面怪物名称（用于定位消除）
+   */
+  monsterName: string;
+}
+
+/**
  * 历史模块完整状态（与 Go types.HistoryState 对应）
  */
 export interface HistoryState {
@@ -137,6 +159,14 @@ export interface HistoryState {
    * 表单级联默认值
    */
   formDefaults: FormDefaults;
+  /**
+   * 可点菜配置列表
+   */
+  dishItems: DishItem[];
+  /**
+   * 截图中可点菜行的前缀字样（默认「可点菜」）
+   */
+  dishRowTitle: string;
 }
 
 /**

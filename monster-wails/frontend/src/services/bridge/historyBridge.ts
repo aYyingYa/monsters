@@ -1,14 +1,23 @@
 import { getBindings } from "./bindings";
-import type { CascadeResult, HistoryState } from "../../types/App";
+import type { CascadeResult, DishItem, HistoryState } from "../../types/App";
 import type { MonsterType } from "../../configs";
 
 // #region 历史与级联
 
-/**
- * 读取历史状态（名称映射 + 键序 + 级联默认值）
- * @returns 历史状态
- */
-export const loadHistory = (): Promise<HistoryState> => getBindings().LoadHistory(),
+export const
+  /**
+   * 读取历史状态（名称映射 + 键序 + 级联默认值）
+   * @returns 历史状态
+   */
+  loadHistory = (): Promise<HistoryState> => getBindings().LoadHistory(),
+  /**
+   * 保存可点菜行字样与配置列表
+   * @param rowTitle 可点菜行前缀字样
+   * @param items 可点菜配置列表
+   * @returns 最新历史状态
+   */
+  saveDishConfig = (rowTitle: string, items: DishItem[]): Promise<HistoryState> =>
+    getBindings().SaveDishConfig(rowTitle, items),
   /**
    * 设置指定类型的默认怪物名称
    * @param monsterType 怪物类型

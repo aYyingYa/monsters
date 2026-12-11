@@ -78,6 +78,7 @@ func TestSaveMonsterHistory_UsedNameMovesToFront(t *testing.T) {
 
 func TestUpdateMonsterRecord_RenameRemovesOldKey(t *testing.T) {
 	state := SaveMonsterHistory(emptyHistoryState(), eliteName, types.MonsterTypeElite, countFirst)
+	state = SaveMonsterHistory(state, normalName, types.MonsterTypeDefault, "100")
 	state = UpdateMonsterRecord(state, eliteName, newEliteName, []string{countSecond, countFirst})
 	if _, exists := state.NameMonsterMap[eliteName]; exists {
 		t.Errorf("改名后旧键 %s 应被删除", eliteName)
@@ -86,6 +87,9 @@ func TestUpdateMonsterRecord_RenameRemovesOldKey(t *testing.T) {
 	if record.Type != types.MonsterTypeElite || len(record.Counts) != 2 || record.Counts[0] != countSecond {
 		t.Errorf("新记录 = %+v，期望类型 %s 数量 [%s %s]", record, types.MonsterTypeElite, countSecond, countFirst)
 	}
+	if len(state.NameOrder) != 2 || state.NameOrder[0] != newEliteName || state.NameOrder[1] != normalName {
+		t.Errorf("编辑保存后名称应按上次保存时间置顶，NameOrder = %v", state.NameOrder)
+	}
 }
 
 func TestUpdateMonsterRecord_MissingRecordNoop(t *testing.T) {
@@ -93,6 +97,32 @@ func TestUpdateMonsterRecord_MissingRecordNoop(t *testing.T) {
 	next := UpdateMonsterRecord(state, "不存在", newEliteName, []string{countFirst})
 	if len(next.NameMonsterMap) != 0 {
 		t.Errorf("原记录不存在时不应产生变更，得到 %v", next.NameMonsterMap)
+	}
+}
+
+func TestMergeHistoryState_BaseWinsAndMergesCounts(t *testing.T) {
+	base := sampleHistoryState()
+	base.FormDefaults.NameByType[types.MonsterTypeElite] = eliteName
+	incoming := types.HistoryState{
+		NameMonsterMap: types.NameMonsterMap{
+			eliteName: {Type: types.MonsterTypeDefault, Counts: []string{"99", countFirst}},
+			"新名称":     {Type: types.MonsterTypeElite, Counts: []string{"10"}},
+		},
+		NameOrder: []string{eliteName, "新名称"},
+		FormDefaults: types.FormDefaults{
+			CountByName: map[string]string{eliteName: "99", "新名称": "10"},
+			NameByType:  map[types.MonsterType]string{types.MonsterTypeElite: "新名称"},
+		},
+	}
+	merged := MergeHistoryState(base, incoming)
+	if got := merged.NameMonsterMap[eliteName]; got.Type != types.MonsterTypeElite || len(got.Counts) != 3 || got.Counts[0] != countSecond || got.Counts[2] != "99" {
+		t.Errorf("已存在名称应保留 base 类型与数量并补充缺失数量，得到 %+v", got)
+	}
+	if len(merged.NameOrder) != 3 || merged.NameOrder[2] != "新名称" {
+		t.Errorf("缺失名称应追加到键序末尾，得到 %v", merged.NameOrder)
+	}
+	if merged.FormDefaults.NameByType[types.MonsterTypeElite] != eliteName || merged.FormDefaults.CountByName[eliteName] != "99" {
+		t.Errorf("默认值应保留 base 已设置项并补齐缺失项，得到 %+v", merged.FormDefaults)
 	}
 }
 

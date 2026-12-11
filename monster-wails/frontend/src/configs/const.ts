@@ -146,6 +146,10 @@ export const
   TIMER_FRACTION_DIGITS = 3,
   /** 计时器标签 */
   TIMER_LABEL = "计时",
+  /** 重置计时确认提示标题 */
+  TIMER_RESET_CONFIRM_TITLE = "确认重置当前计时？",
+  /** 重置计时按钮悬浮提示 */
+  TIMER_RESET_TOOLTIP = "重置计时",
   /** 计时器暂停按钮文案 */
   TIMER_PAUSE_LABEL = "暂停",
   /** 计时器继续按钮文案 */
@@ -231,11 +235,11 @@ export const
   /** 数据导入导出：导入失败提示 */
   TRANSFER_IMPORT_FAILURE_MESSAGE = "导入失败，请重试",
   /** 数据导入导出：导入确认弹窗标题 */
-  TRANSFER_IMPORT_CONFIRM_TITLE = "导入将全量覆盖当前数据",
+  TRANSFER_IMPORT_CONFIRM_TITLE = "导入将与当前数据合并",
   /** 数据导入导出：导入确认弹窗补充说明 */
-  TRANSFER_IMPORT_CONFIRM_CONTENT = "此操作不可撤销，建议先导出备份。导入成功后页面将自动刷新。",
+  TRANSFER_IMPORT_CONFIRM_CONTENT = "已存在的名称、日期与账号以当前数据为主，仅补充缺失项并合并去重数量。导入成功后页面将自动刷新。",
   /** 数据导入导出：导入确认按钮文案 */
-  TRANSFER_IMPORT_CONFIRM_OK_TEXT = "覆盖导入",
+  TRANSFER_IMPORT_CONFIRM_OK_TEXT = "合并导入",
   /** 数据导入导出：导入取消按钮文案 */
   TRANSFER_IMPORT_CONFIRM_CANCEL_TEXT = "取消",
   /** 零值常量 */

@@ -10,6 +10,7 @@ import { validateInitInput } from "../../utils/inputNormalize";
 import { resolveDefaultCount } from "../../utils/formDefaults";
 import styles from "./index.module.less";
 import useSafeMessage from "../../hooks/useSafeMessage";
+import { useWheelCycle } from "../../hooks/useWheelCycle";
 
 // #region 类型定义
 /**
@@ -102,11 +103,22 @@ const
       watchedName = Form.useWatch("name", form),
       // 首帧 useWatch 字段可能未注册，兜底读取表单当前值
       currentName: string = watchedName ?? form.getFieldValue("name") ?? "",
+      watchedCount = Form.useWatch("count", form),
+      currentCount: string = watchedCount ?? form.getFieldValue("count") ?? "",
       // 该名称的默认数量（数量选项标记用）
       defaultCountOfName = resolveDefaultCount(currentName, formDefaults.countByName),
       [menuState, setMenuState] = useState<MenuState | null>(null),
       [editingCount, setEditingCount] = useState<string | null>(null),
       countOptions = toDisplayCounts(nameMonsterMap[currentName]?.counts ?? []).map((count) => ({ label: count, value: count })),
+      /** 滚轮切换数量：直接更新表单数量 */
+      handleWheelCycle = useCallback((nextCount: string): void => {
+        form.setFieldsValue({ count: nextCount });
+      }, [form]),
+      wheelRef = useWheelCycle<HTMLDivElement>({
+        items: countOptions.map((option) => option.value),
+        onCycle: handleWheelCycle,
+        value: currentCount,
+      }),
       /** 关闭右键菜单 */
       closeMenu = useCallback((): void => {
         setMenuState(null);
@@ -169,13 +181,14 @@ const
     // #region 渲染
     return (
       <>
-        <Form.Item
-          label={MONSTER_COUNT_LABEL}
-          name="count"
-          normalize={(value: string) => validateInitInput(value, "NON_NEGATIVE")}
-          rules={[...REQUIRED_RULE("请输入怪物数量"), ...NUMBER_RULES]}
-        >
-          <AutoComplete
+        <div className={styles.wheelField} ref={wheelRef}>
+          <Form.Item
+            label={MONSTER_COUNT_LABEL}
+            name="count"
+            normalize={(value: string) => validateInitInput(value, "NON_NEGATIVE")}
+            rules={[...REQUIRED_RULE("请输入怪物数量"), ...NUMBER_RULES]}
+          >
+            <AutoComplete
             allowClear
             filterOption={false}
             optionRender={(option) => {
@@ -196,9 +209,10 @@ const
                 </div>
               );
             }}
-            options={countOptions}
-          />
-        </Form.Item>
+              options={countOptions}
+            />
+          </Form.Item>
+        </div>
         <ContextMenu
           left={menuState?.clientX ?? ZERO}
           onClose={closeMenu}

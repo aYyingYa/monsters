@@ -93,6 +93,8 @@ func SaveMonsterHistory(state types.HistoryState, name string, monsterType types
 		// 本次名称置顶，其余键保持原相对顺序，键序即最近使用顺序
 		NameOrder:    append([]string{name}, omitFromOrder(state.NameOrder, name)...),
 		FormDefaults: state.FormDefaults,
+		DishItems:    state.DishItems,
+		DishRowTitle: state.DishRowTitle,
 	}
 }
 
@@ -110,6 +112,8 @@ func SetDefaultName(state types.HistoryState, monsterType types.MonsterType, nam
 			CountByName: state.FormDefaults.CountByName,
 			NameByType:  nextByType,
 		},
+		DishItems:    state.DishItems,
+		DishRowTitle: state.DishRowTitle,
 	}
 }
 
@@ -127,10 +131,12 @@ func SetDefaultCount(state types.HistoryState, name, count string) types.History
 			CountByName: nextByName,
 			NameByType:  state.FormDefaults.NameByType,
 		},
+		DishItems:    state.DishItems,
+		DishRowTitle: state.DishRowTitle,
 	}
 }
 
-// UpdateMonsterRecord 更新名称记录（支持改名与数量列表整体替换，类型沿用原记录）。
+// UpdateMonsterRecord 更新名称记录（支持改名与数量列表整体替换，类型沿用原记录，并同步更新可点菜引用的怪物名称）。
 // 原记录不存在时不做任何事，提前捕获异常数据。
 func UpdateMonsterRecord(state types.HistoryState, oldName, name string, counts []string) types.HistoryState {
 	existing, ok := state.NameMonsterMap[oldName]
@@ -140,13 +146,85 @@ func UpdateMonsterRecord(state types.HistoryState, oldName, name string, counts 
 	nextMap := cloneMap(state.NameMonsterMap)
 	delete(nextMap, oldName)
 	nextMap[name] = types.MonsterHistoryRecord{Type: existing.Type, Counts: counts}
-	// 键序：移除旧名后把新名放到末尾（与 JS 对象 delete 后重新赋值同名家移到末尾一致）
-	nextOrder := omitFromOrder(omitFromOrder(state.NameOrder, oldName), name)
-	nextOrder = append(nextOrder, name)
+	// 键序：编辑保存后刷新上次保存时间，新名置顶（名称按上次保存时间倒序）
+	nextOrder := append([]string{name}, omitFromOrder(omitFromOrder(state.NameOrder, oldName), name)...)
 	return types.HistoryState{
 		NameMonsterMap: nextMap,
 		NameOrder:      nextOrder,
 		FormDefaults:   state.FormDefaults,
+		DishItems:      renameDishMonster(state.DishItems, oldName, name),
+		DishRowTitle:   state.DishRowTitle,
+	}
+}
+
+// MergeHistoryState 合并两份历史状态（以 base 已存在数据为主）：
+// base 已有的名称保留其类型与数量顺序，仅补充 incoming 中缺失的数量项；base 缺失的名称追加到键序末尾；未设置的级联默认值用 incoming 补齐
+func MergeHistoryState(base, incoming types.HistoryState) types.HistoryState {
+	nextMap := make(types.NameMonsterMap, len(base.NameMonsterMap)+len(incoming.NameMonsterMap))
+	for name, record := range base.NameMonsterMap {
+		nextMap[name] = record
+	}
+	nextOrder := append([]string{}, base.NameOrder...)
+	for _, name := range incoming.NameOrder {
+		incomingRecord := incoming.NameMonsterMap[name]
+		existing, exists := nextMap[name]
+		if !exists {
+			nextMap[name] = incomingRecord
+			nextOrder = append(nextOrder, name)
+			continue
+		}
+		existing.Counts = mergeMissingCounts(existing.Counts, incomingRecord.Counts)
+		nextMap[name] = existing
+	}
+	return types.HistoryState{
+		NameMonsterMap: nextMap,
+		NameOrder:      nextOrder,
+		FormDefaults:   mergeDefaults(base.FormDefaults, incoming.FormDefaults),
+		DishItems:      mergeDishItems(base.DishItems, incoming.DishItems),
+		DishRowTitle:   resolveDishRowTitle(base.DishRowTitle, incoming.DishRowTitle),
+	}
+}
+
+// mergeMissingCounts 保留 base 数量顺序，将 incoming 缺失的数量项追加到末尾（去重）
+func mergeMissingCounts(baseCounts, incomingCounts []string) []string {
+	seen := make(map[string]struct{}, len(baseCounts)+len(incomingCounts))
+	next := make([]string, 0, len(baseCounts)+len(incomingCounts))
+	for _, count := range baseCounts {
+		if _, ok := seen[count]; ok {
+			continue
+		}
+		seen[count] = struct{}{}
+		next = append(next, count)
+	}
+	for _, count := range incomingCounts {
+		if _, ok := seen[count]; ok {
+			continue
+		}
+		seen[count] = struct{}{}
+		next = append(next, count)
+	}
+	return next
+}
+
+// mergeDefaults 合并级联默认值：base 已设置的优先，未设置的用 incoming 补齐
+func mergeDefaults(base, incoming types.FormDefaults) types.FormDefaults {
+	nextByType := make(map[types.MonsterType]string, len(base.NameByType)+len(incoming.NameByType))
+	for monsterType, name := range incoming.NameByType {
+		nextByType[monsterType] = name
+	}
+	for monsterType, name := range base.NameByType {
+		nextByType[monsterType] = name
+	}
+	nextByName := make(map[string]string, len(base.CountByName)+len(incoming.CountByName))
+	for name, count := range incoming.CountByName {
+		nextByName[name] = count
+	}
+	for name, count := range base.CountByName {
+		nextByName[name] = count
+	}
+	return types.FormDefaults{
+		CountByName: nextByName,
+		NameByType:  nextByType,
 	}
 }
 
@@ -158,6 +236,8 @@ func RemoveMonsterRecord(state types.HistoryState, name string) types.HistorySta
 		NameMonsterMap: nextMap,
 		NameOrder:      omitFromOrder(state.NameOrder, name),
 		FormDefaults:   state.FormDefaults,
+		DishItems:      state.DishItems,
+		DishRowTitle:   state.DishRowTitle,
 	}
 }
 
@@ -176,6 +256,8 @@ func UpdateCount(state types.HistoryState, name, oldCount, newCount string) type
 		NameMonsterMap: nextMap,
 		NameOrder:      state.NameOrder,
 		FormDefaults:   state.FormDefaults,
+		DishItems:      state.DishItems,
+		DishRowTitle:   state.DishRowTitle,
 	}
 }
 
@@ -197,6 +279,8 @@ func RemoveCount(state types.HistoryState, name, count string) types.HistoryStat
 		NameMonsterMap: nextMap,
 		NameOrder:      state.NameOrder,
 		FormDefaults:   state.FormDefaults,
+		DishItems:      state.DishItems,
+		DishRowTitle:   state.DishRowTitle,
 	}
 }
 

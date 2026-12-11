@@ -21,6 +21,8 @@ const HomePage: React.FC = () => {
   const {
     activeDate,
     availableDates,
+    dishItems,
+    dishRowTitle,
     editMonster,
     editModalOpen,
     elapsedMs,
@@ -41,7 +43,9 @@ const HomePage: React.FC = () => {
     onPauseTimer,
     onRemoveCount,
     onRemoveRecord,
+    onResetTimer,
     onResumeTimer,
+    onSaveDishConfig,
     onSelectDate,
     onSetDefaultCount,
     onSetDefaultName,
@@ -74,7 +78,13 @@ const HomePage: React.FC = () => {
   // #region 渲染
   return (
     <div className={styles.home}>
-      <MonsterCountSummary summary={summary} />
+      <MonsterCountSummary
+        dishItems={dishItems}
+        dishRowTitle={dishRowTitle}
+        nameMonsterMap={nameMonsterMap}
+        onSaveDishConfig={onSaveDishConfig}
+        summary={summary}
+      />
         <Form
           form={form}
           layout="vertical"
@@ -91,6 +101,7 @@ const HomePage: React.FC = () => {
             onPauseTimer={onPauseTimer}
             onRemoveCount={onRemoveCount}
             onRemoveRecord={onRemoveRecord}
+            onResetTimer={onResetTimer}
             onResumeTimer={onResumeTimer}
             onSetDefaultCount={onSetDefaultCount}
             onSetDefaultName={onSetDefaultName}

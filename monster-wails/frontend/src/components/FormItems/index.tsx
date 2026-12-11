@@ -35,6 +35,7 @@ const { useBreakpoint } = Grid,
         onPauseTimer,
         onRemoveCount,
         onRemoveRecord,
+        onResetTimer,
         onResumeTimer,
         onSetDefaultCount,
         onSetDefaultName,
@@ -86,7 +87,7 @@ const { useBreakpoint } = Grid,
                   <IsInCurrentWorldSwitch />
                 </Col>
                 <Col span={SPAN_HALF}>
-                  <TimerDisplay elapsedMs={elapsedMs} />
+                  <TimerDisplay elapsedMs={elapsedMs} mode={mode} onResetTimer={onResetTimer} />
                 </Col>
               </Row>
             </Col>
@@ -142,7 +143,7 @@ const { useBreakpoint } = Grid,
             <IsInCurrentWorldSwitch />
           </Col>
           <Col span={SPAN_SIXTH}>
-            <TimerDisplay elapsedMs={elapsedMs} />
+            <TimerDisplay elapsedMs={elapsedMs} mode={mode} onResetTimer={onResetTimer} />
           </Col>
           <Col span={SPAN_SIXTH}>
             <ActionButton

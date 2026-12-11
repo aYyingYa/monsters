@@ -85,8 +85,8 @@ func TestApp_MonsterRecordFlow(t *testing.T) {
 	if got := timedResult.History.NameMonsterMap["月铁"].Counts; len(got) != 2 || got[0] != "26" || got[1] != "30" {
 		t.Errorf("历史数量 = %v，期望 [26 30]", got)
 	}
-	if len(timedResult.History.NameOrder) != 1 || timedResult.History.NameOrder[0] != "月铁" {
-		t.Errorf("名称键序 = %v，期望 [月铁]", timedResult.History.NameOrder)
+	if len(timedResult.History.NameOrder) == 0 || timedResult.History.NameOrder[0] != "月铁" {
+		t.Errorf("名称键序首位应为最近保存的 [月铁]，得到 %v", timedResult.History.NameOrder)
 	}
 
 	// 更新：改名改数量，历史新增绑定
@@ -407,6 +407,90 @@ func TestWindowOptionsFor(t *testing.T) {
 	mainOptions := windowOptionsFor(false)
 	if mainOptions.Width != windowWidth || mainOptions.Height != windowHeight || mainOptions.Frameless {
 		t.Errorf("主窗口参数异常: %+v", mainOptions)
+	}
+}
+
+// #endregion
+
+// #region 导入合并集成测试
+
+func TestApp_ApplyChudiImport_MergesWithLocalData(t *testing.T) {
+	app := newTestApp(t)
+	const existingDate = "2026-12-10"
+	if err := app.store.SaveMonsters(existingDate, []types.Monster{
+		{ID: "local-1", Name: "月铁", Count: 30, Type: types.MonsterTypeElite},
+	}); err != nil {
+		t.Fatalf("预置本地记录失败: %v", err)
+	}
+	if err := app.store.SaveHistory(types.HistoryState{
+		NameMonsterMap: types.NameMonsterMap{
+			"月铁": {Type: types.MonsterTypeElite, Counts: []string{"26", "30"}},
+		},
+		NameOrder: []string{"月铁"},
+	}); err != nil {
+		t.Fatalf("预置本地历史失败: %v", err)
+	}
+	incoming := types.ChudiTransferData{
+		Dates: []string{existingDate, "2026-12-11"},
+		Files: map[string][]types.Monster{
+			existingDate: {{ID: "remote-1", Name: "浊水", Count: 11, Type: types.MonsterTypeElite}},
+			"2026-12-11": {{ID: "remote-2", Name: "弓萨", Count: 26, Type: types.MonsterTypeElite}},
+		},
+		History: types.HistoryState{
+			NameMonsterMap: types.NameMonsterMap{
+				"弓萨": {Type: types.MonsterTypeElite, Counts: []string{"26"}},
+			},
+			NameOrder: []string{"弓萨"},
+		},
+	}
+	if _, err := app.ApplyChudiImport(incoming); err != nil {
+		t.Fatalf("ApplyChudiImport 失败: %v", err)
+	}
+	// 本地已存在日期保留当前记录
+	existingRecords, err := app.store.LoadMonsters(existingDate)
+	if err != nil || len(existingRecords) != 1 || existingRecords[0].ID != "local-1" {
+		t.Errorf("已存在日期应保留本地记录，得到 (%+v, %v)", existingRecords, err)
+	}
+	// 缺失日期补充导入记录
+	newRecords, err := app.store.LoadMonsters("2026-12-11")
+	if err != nil || len(newRecords) != 1 || newRecords[0].ID != "remote-2" {
+		t.Errorf("缺失日期应补充导入记录，得到 (%+v, %v)", newRecords, err)
+	}
+	// 名称历史补充缺失名称，且不覆盖已有名称
+	history, err := app.store.LoadHistory()
+	if err != nil {
+		t.Fatalf("读取历史失败: %v", err)
+	}
+	if _, ok := history.NameMonsterMap["弓萨"]; !ok {
+		t.Errorf("导入后应补充缺失名称「弓萨」")
+	}
+	if got := history.NameMonsterMap["月铁"].Counts; len(got) != 2 || got[0] != "26" || got[1] != "30" {
+		t.Errorf("本地已有名称数量不应被覆盖，得到 %v", got)
+	}
+}
+
+func TestApp_ApplyGuajidiImport_MergesByUID(t *testing.T) {
+	app := newTestApp(t)
+	if err := app.store.SaveAccounts([]types.AccountRecord{
+		{ID: "local-a", UID: "123456789", AccountName: "本地账号"},
+	}); err != nil {
+		t.Fatalf("预置本地账号失败: %v", err)
+	}
+	incoming := types.GuajidiTransferData{
+		Accounts: []types.AccountRecord{
+			{ID: "remote-dup", UID: "123456789", AccountName: "远端重复", Account: "13800000000", Password: "pwd"},
+			{ID: "remote-new", UID: "987654321", AccountName: "远端新增", Account: "13900000000", Password: "pwd"},
+		},
+	}
+	if _, err := app.ApplyGuajidiImport(incoming); err != nil {
+		t.Fatalf("ApplyGuajidiImport 失败: %v", err)
+	}
+	accounts, err := app.store.ListAccounts()
+	if err != nil || len(accounts) != 2 {
+		t.Fatalf("合并后账号数 = (%v, %v)，期望 2 个", accounts, err)
+	}
+	if accounts[0].ID != "local-a" || accounts[1].UID != "987654321" {
+		t.Errorf("同 uid 应保留本地账号并补充新 uid，得到 %+v", accounts)
 	}
 }
 

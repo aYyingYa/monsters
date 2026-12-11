@@ -11,6 +11,7 @@ export {
   loadHistory,
   removeCount,
   removeMonsterRecord,
+  saveDishConfig,
   setDefaultCount,
   setDefaultName,
   updateCount,

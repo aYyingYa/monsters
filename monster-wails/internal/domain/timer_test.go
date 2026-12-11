@@ -52,23 +52,34 @@ func TestTimer_StartPauseResumeStop(t *testing.T) {
 	}
 }
 
-func TestTimer_ResetKeepsElapsed(t *testing.T) {
-	timer := NewTimer()
-	timer.Start()
-	time.Sleep(timerTestSleep)
-	// 重置：模式归 idle，已运行时长保留显示（与 React 版一致）
-	reset := timer.Reset()
-	if reset.Mode != types.TimerModeIdle {
-		t.Errorf("Reset 后模式 = %s，期望 idle", reset.Mode)
-	}
-	if reset.ElapsedMs < timerTestSleep.Milliseconds() {
-		t.Errorf("Reset 后时长 = %dms，期望保留 >= %dms", reset.ElapsedMs, timerTestSleep.Milliseconds())
-	}
-	// 重置后开始新计时，时长从零开始
-	started := timer.Start()
-	if started.ElapsedMs != 0 {
-		t.Errorf("重新计时后时长 = %dms，期望 0", started.ElapsedMs)
-	}
+func TestTimer_ResetStopsAndClearsElapsed(t *testing.T) {
+	t.Run("运行中重置停止计时并归零", func(t *testing.T) {
+		timer := NewTimer()
+		timer.Start()
+		time.Sleep(timerTestSleep)
+		reset := timer.Reset()
+		if reset.Mode != types.TimerModeIdle || reset.ElapsedMs != 0 {
+			t.Errorf("运行中 Reset 后状态 = %+v，期望 idle 且 0ms", reset)
+		}
+		time.Sleep(timerTestSleep)
+		if again := timer.State(); again.Mode != types.TimerModeIdle || again.ElapsedMs != 0 {
+			t.Errorf("重置后计时应完全停止，得到 %+v", again)
+		}
+	})
+	t.Run("暂停中重置归零并可重新开始", func(t *testing.T) {
+		timer := NewTimer()
+		timer.Start()
+		time.Sleep(timerTestSleep)
+		timer.Pause()
+		reset := timer.Reset()
+		if reset.Mode != types.TimerModeIdle || reset.ElapsedMs != 0 {
+			t.Errorf("暂停中 Reset 后状态 = %+v，期望 idle 且 0ms", reset)
+		}
+		started := timer.Start()
+		if started.Mode != types.TimerModeRunning || started.ElapsedMs != 0 {
+			t.Errorf("重新计时后状态 = %+v，期望 running 且 0ms", started)
+		}
+	})
 }
 
 // #endregion

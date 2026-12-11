@@ -21,6 +21,7 @@ import {
 } from "../../configs";
 import { Button, Card, Space, Spin, Switch, Typography } from "antd";
 import CloseBehaviorCard from "./CloseBehaviorCard";
+import DishSettingsCard from "./DishSettingsCard";
 import React, { useEffect, useState } from "react";
 import HotkeyRecorder from "./HotkeyRecorder";
 import NotifyDurationRow from "./NotifyDurationRow";
@@ -234,6 +235,7 @@ const SettingsPage: React.FC = () => {
           onSave={saveAndApply}
           settings={settings}
         />
+        <DishSettingsCard />
         <Card
           size="small"
           title={SETTINGS_SECTION_WINDOW}

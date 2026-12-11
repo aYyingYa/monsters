@@ -84,13 +84,14 @@ func (t *Timer) Stop() types.TimerState {
 	return t.snapshotLocked(now)
 }
 
-// Reset 重置计时器为空闲状态（已运行时长保留显示，与 React 版行为一致）
+// Reset 重置计时器：停止计时并清零已运行时长，回到空闲初始状态
 func (t *Timer) Reset() types.TimerState {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	now := time.Now()
-	t.elapsedMs = t.elapsedLocked(now)
 	t.mode = types.TimerModeIdle
+	t.startTime = time.Time{}
+	t.elapsedMs = 0
 	return t.snapshotLocked(now)
 }
 

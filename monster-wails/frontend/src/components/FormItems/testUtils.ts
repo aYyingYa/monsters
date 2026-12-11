@@ -156,6 +156,7 @@ const
       onPauseTimer: asyncNoop,
       onRemoveCount: asyncNoop,
       onRemoveRecord: asyncNoop,
+      onResetTimer: asyncNoop,
       onResumeTimer: asyncNoop,
       onSetDefaultCount: asyncNoop,
       onSetDefaultName: asyncNoop,

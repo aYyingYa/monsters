@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import {
   removeCount as bridgeRemoveCount,
   removeMonsterRecord as bridgeRemoveMonsterRecord,
+  saveDishConfig as bridgeSaveDishConfig,
   setDefaultCount as bridgeSetDefaultCount,
   setDefaultName as bridgeSetDefaultName,
   updateCount as bridgeUpdateCount,
@@ -9,17 +10,32 @@ import {
   loadHistory,
 } from "../services/wailsBridge";
 import type {
+  DishItem,
   FormDefaults,
   HistoryState,
   NameMonsterMap,
 } from "../types/App";
-import { DATA_SYNC_INTERVAL, type MonsterType } from "../configs";
+import { DATA_SYNC_INTERVAL, DEFAULT_DISH_ROW_TITLE, type MonsterType } from "../configs";
 
 // #region 类型定义
 /**
  * 怪物历史 Hook 返回结果
  */
 interface UseMonsterHistoryResult {
+  /**
+   * 可点菜配置列表
+   */
+  dishItems: DishItem[];
+  /**
+   * 可点菜行前缀字样
+   */
+  dishRowTitle: string;
+  /**
+   * 保存可点菜行字样与配置列表
+   * @param rowTitle 可点菜行前缀字样
+   * @param items 可点菜配置列表
+   */
+  saveDishConfig: (rowTitle: string, items: DishItem[]) => Promise<void>;
   /**
    * 表单级联默认值配置
    */
@@ -89,6 +105,8 @@ interface UseMonsterHistoryResult {
 const
   /** 空历史状态（初始化前占位） */
   EMPTY_HISTORY_STATE: HistoryState = {
+    dishItems: [],
+    dishRowTitle: DEFAULT_DISH_ROW_TITLE,
     formDefaults: { countByName: {}, nameByType: {} },
     nameMonsterMap: {},
     nameOrder: [],
@@ -108,6 +126,14 @@ const
        */
       applyHistoryState = (state: HistoryState): void => {
         setHistoryState(state);
+      },
+      /**
+       * 保存可点菜行字样与配置列表
+       * @param rowTitle 可点菜行前缀字样
+       * @param items 可点菜配置列表
+       */
+      saveDishConfig = async (rowTitle: string, items: DishItem[]): Promise<void> => {
+        applyHistoryState(await bridgeSaveDishConfig(rowTitle, items));
       },
       /**
        * 设置指定类型的默认怪物名称
@@ -195,6 +221,8 @@ const
 
     return {
       applyHistoryState,
+      dishItems: historyState.dishItems,
+      dishRowTitle: historyState.dishRowTitle,
       formDefaults: historyState.formDefaults,
       historyLoading,
       nameMonsterMap: historyState.nameMonsterMap,
@@ -202,6 +230,7 @@ const
       refreshHistory,
       removeCount,
       removeMonsterRecord,
+      saveDishConfig,
       setDefaultCount,
       setDefaultName,
       updateCount,

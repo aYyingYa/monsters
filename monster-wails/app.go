@@ -524,6 +524,22 @@ func (a *App) CascadeOnNameSelect(name string) (types.CascadeResult, error) {
 	return domain.CascadeOnNameSelect(state, name), nil
 }
 
+// SaveDishConfig 校验并保存可点菜行字样与配置列表，返回最新历史状态
+func (a *App) SaveDishConfig(rowTitle string, items []types.DishItem) (types.HistoryState, error) {
+	state, err := a.store.LoadHistory()
+	if err != nil {
+		return types.HistoryState{}, err
+	}
+	next, err := domain.SetDishConfig(state, rowTitle, items)
+	if err != nil {
+		return types.HistoryState{}, err
+	}
+	if err := a.store.SaveHistory(next); err != nil {
+		return types.HistoryState{}, err
+	}
+	return next, nil
+}
+
 // #endregion
 
 // #region 统计摘要
@@ -826,15 +842,24 @@ func (a *App) PreviewChudiImport() (types.ChudiImportPreview, error) {
 	}, nil
 }
 
-// ApplyChudiImport 应用锄地导入数据（全量覆盖），数据已经预览接口校验，此处再防御性校验一次
+// ApplyChudiImport 应用锄地导入数据（与本地合并，本地已存在的日期与名称配置为主；数据已经预览接口校验，此处再防御性校验一次）
 func (a *App) ApplyChudiImport(data types.ChudiTransferData) (string, error) {
 	if err := transfer.NormalizeChudi(&data); err != nil {
 		return "", err
 	}
-	if err := a.store.ReplaceMonsters(data.Dates, data.Files); err != nil {
+	localDates, localFiles, err := a.store.ExportMonsters()
+	if err != nil {
 		return "", err
 	}
-	if err := a.store.SaveHistory(data.History); err != nil {
+	localHistory, err := a.store.LoadHistory()
+	if err != nil {
+		return "", err
+	}
+	merged := transfer.MergeChudi(localDates, localFiles, localHistory, data)
+	if err := a.store.ReplaceMonsters(merged.Dates, merged.Files); err != nil {
+		return "", err
+	}
+	if err := a.store.SaveHistory(merged.History); err != nil {
 		return "", err
 	}
 	return messageTransferImportSuccess, nil
@@ -887,12 +912,17 @@ func (a *App) PreviewGuajidiImport() (types.GuajidiImportPreview, error) {
 	}, nil
 }
 
-// ApplyGuajidiImport 应用呱唧地导入数据（全量覆盖），数据已经预览接口校验，此处再防御性校验一次
+// ApplyGuajidiImport 应用呱唧地导入数据（按 uid 与本地合并，本地已存在账号为主；数据已经预览接口校验，此处再防御性校验一次）
 func (a *App) ApplyGuajidiImport(data types.GuajidiTransferData) (string, error) {
 	if err := transfer.NormalizeGuajidi(&data); err != nil {
 		return "", err
 	}
-	if err := a.store.SaveAccounts(data.Accounts); err != nil {
+	localAccounts, err := a.store.ListAccounts()
+	if err != nil {
+		return "", err
+	}
+	merged := transfer.MergeGuajidi(localAccounts, data)
+	if err := a.store.SaveAccounts(merged.Accounts); err != nil {
 		return "", err
 	}
 	return messageTransferImportSuccess, nil

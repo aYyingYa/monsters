@@ -2,6 +2,7 @@ import type {
   AccountFormValues,
   AccountView,
   CascadeResult,
+  DishItem,
   HistoryState,
   Monster,
   MonsterFormValues,
@@ -41,6 +42,7 @@ interface WailsAppBindings {
   DeleteMonster: (date: string, id: string) => Promise<void>;
   // 历史与级联
   LoadHistory: () => Promise<HistoryState>;
+  SaveDishConfig: (rowTitle: string, items: DishItem[]) => Promise<HistoryState>;
   SetDefaultName: (monsterType: MonsterType, name: string) => Promise<HistoryState>;
   SetDefaultCount: (name: string, count: string) => Promise<HistoryState>;
   UpdateMonsterRecord: (oldName: string, name: string, counts: string[]) => Promise<HistoryState>;

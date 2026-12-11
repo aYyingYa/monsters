@@ -1,0 +1,47 @@
+.card {
+  margin-bottom: 20px;
+}
+
+.infoCol {
+  flex: 1 1 45%;
+  min-width: max-content;
+  white-space: nowrap;
+}
+
+.tagRow {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.rowPrefix {
+  flex-shrink: 0;
+  font-weight: 500;
+  line-height: 24px;
+}
+
+.tagList {
+  display: flex;
+  flex: 1 1 0;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 80px;
+}
+
+.tagList :global(.ant-tag) {
+  margin-inline-end: 0;
+}
+
+.screenshotOnly {
+  display: none;
+  margin-bottom: 8px;
+}
+
+.progressValue {
+  font-size: 24px;
+}
+
+.progressClickable {
+  cursor: pointer;
+}

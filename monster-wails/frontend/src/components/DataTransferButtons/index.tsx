@@ -67,7 +67,7 @@ const exportByKind = (kind: TransferKind): Promise<string> => {
     return { data: preview.data, kind: TRANSFER_KIND_GUAJIDI, summary: preview.summary };
   },
   /**
-   * 应用导入数据（全量覆盖，Go 侧写库）
+   * 应用导入数据（与本地合并且以本地已存在为主，Go 侧写库）
    * @param pendingImport 待确认导入数据
    * @returns 结果提示文案
    */
@@ -128,7 +128,7 @@ const exportByKind = (kind: TransferKind): Promise<string> => {
         }
       },
 
-      /** 确认导入：全量覆盖写入存储，成功后刷新页面加载新数据 */
+      /** 确认导入：合并写入存储，成功后刷新页面加载新数据 */
       handleConfirmImport = async (): Promise<void> => {
         if (pendingImport === null) {
           return;
@@ -177,7 +177,7 @@ const exportByKind = (kind: TransferKind): Promise<string> => {
         </Space>
         <Modal
           cancelText={TRANSFER_IMPORT_CONFIRM_CANCEL_TEXT}
-          okButtonProps={{ danger: true, loading: importing }}
+          okButtonProps={{ loading: importing }}
           okText={TRANSFER_IMPORT_CONFIRM_OK_TEXT}
           onCancel={handleCancelImport}
           onOk={() => {

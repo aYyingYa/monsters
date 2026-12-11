@@ -2,6 +2,7 @@
 export type { AccountFormValues, AccountRecord, AccountView } from "./account";
 export type {
   CascadeResult,
+  DishItem,
   FormDefaults,
   FormValues,
   HistoryState,

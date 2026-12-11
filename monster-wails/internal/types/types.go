@@ -103,7 +103,19 @@ type FormDefaults struct {
 	NameByType map[MonsterType]string `json:"nameByType"`
 }
 
-// HistoryState 历史模块完整状态（名称映射 + 键序 + 级联默认值）
+// DishItem 可点菜配置项（页面 Tag 仅展示 label，截图时展示 label/monsterName 方便定位消除）
+type DishItem struct {
+	// ID 唯一标识
+	ID string `json:"id"`
+	// Type 所属怪物类型（决定展示在哪张统计卡片）
+	Type MonsterType `json:"type"`
+	// Label 展示名称
+	Label string `json:"label"`
+	// MonsterName 对应主页面怪物名称
+	MonsterName string `json:"monsterName"`
+}
+
+// HistoryState 历史模块完整状态（名称映射 + 键序 + 级联默认值 + 可点菜配置）
 type HistoryState struct {
 	// NameMonsterMap 名称到属性的映射
 	NameMonsterMap NameMonsterMap `json:"nameMonsterMap"`
@@ -111,6 +123,10 @@ type HistoryState struct {
 	NameOrder []string `json:"nameOrder"`
 	// FormDefaults 级联默认值
 	FormDefaults FormDefaults `json:"formDefaults"`
+	// DishItems 可点菜配置列表
+	DishItems []DishItem `json:"dishItems"`
+	// DishRowTitle 截图中可点菜行的前缀字样（默认「可点菜」）
+	DishRowTitle string `json:"dishRowTitle"`
 }
 
 // #endregion

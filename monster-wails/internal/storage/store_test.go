@@ -85,15 +85,25 @@ func TestStore_EnsureDateIdempotent(t *testing.T) {
 
 func TestStore_HistoryRoundTrip(t *testing.T) {
 	store := newTestStore(t)
-	// 空状态读取
+	// 首次启动（无 history.json）返回系统内置初始名称与数量
 	state, err := store.LoadHistory()
-	if err != nil || len(state.NameMonsterMap) != 0 {
-		t.Errorf("空历史读取 = (%+v, %v)", state, err)
+	if err != nil || len(state.NameMonsterMap) == 0 {
+		t.Fatalf("首次启动应加载内置初始历史，得到 (%+v, %v)", state, err)
 	}
-	// 保存后读回，键序保持
-	state.NameMonsterMap["月铁"] = types.MonsterHistoryRecord{Type: types.MonsterTypeElite, Counts: []string{"30", "26"}}
-	state.NameOrder = []string{"月铁"}
-	state.FormDefaults.NameByType[types.MonsterTypeElite] = "月铁"
+	if _, ok := state.NameMonsterMap["浊水"]; !ok {
+		t.Errorf("内置初始历史应包含「浊水」")
+	}
+	// 保存用户自定义历史后读回，键序保持且不混入内置项
+	state = types.HistoryState{
+		NameMonsterMap: types.NameMonsterMap{
+			"月铁": {Type: types.MonsterTypeElite, Counts: []string{"30", "26"}},
+		},
+		NameOrder: []string{"月铁"},
+		FormDefaults: types.FormDefaults{
+			CountByName: map[string]string{},
+			NameByType:  map[types.MonsterType]string{types.MonsterTypeElite: "月铁"},
+		},
+	}
 	if err := store.SaveHistory(state); err != nil {
 		t.Fatalf("保存历史失败: %v", err)
 	}
@@ -101,11 +111,29 @@ func TestStore_HistoryRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("读取历史失败: %v", err)
 	}
-	if len(loaded.NameOrder) != 1 || loaded.NameOrder[0] != "月铁" {
-		t.Errorf("键序 = %v，期望 [月铁]", loaded.NameOrder)
+	// 合并规则：用户名称保持在键序首位，内置缺失名称追加到末尾
+	if len(loaded.NameOrder) <= 1 || loaded.NameOrder[0] != "月铁" {
+		t.Errorf("合并后用户名称应置顶，键序 = %v", loaded.NameOrder)
+	}
+	if _, ok := loaded.NameMonsterMap["浊水"]; !ok {
+		t.Errorf("合并后应包含内置名称「浊水」")
 	}
 	if loaded.FormDefaults.NameByType[types.MonsterTypeElite] != "月铁" {
-		t.Errorf("级联默认值丢失: %+v", loaded.FormDefaults)
+		t.Errorf("用户已设置的级联默认值不应被覆盖: %+v", loaded.FormDefaults)
+	}
+	// 已有名称合并数量时保留用户数量在前，内置缺失数量补充在后
+	state.NameMonsterMap["浊水"] = types.MonsterHistoryRecord{Type: types.MonsterTypeElite, Counts: []string{"99"}}
+	state.NameOrder = []string{"月铁", "浊水"}
+	if err := store.SaveHistory(state); err != nil {
+		t.Fatalf("保存含浊水的历史失败: %v", err)
+	}
+	merged, err := store.LoadHistory()
+	if err != nil {
+		t.Fatalf("读取合并历史失败: %v", err)
+	}
+	zhuoShuiCounts := merged.NameMonsterMap["浊水"].Counts
+	if len(zhuoShuiCounts) < 2 || zhuoShuiCounts[0] != "99" {
+		t.Errorf("已有名称数量应保留用户值在前并合并内置数量，得到 %v", zhuoShuiCounts)
 	}
 }
 

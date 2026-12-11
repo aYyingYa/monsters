@@ -10,6 +10,7 @@ import { cascadeOnNameSelect } from "../../services/wailsBridge";
 import { resolveDefaultName } from "../../utils/formDefaults";
 import styles from "./index.module.less";
 import useSafeMessage from "../../hooks/useSafeMessage";
+import { useWheelCycle } from "../../hooks/useWheelCycle";
 
 // #region 类型定义
 /**
@@ -83,8 +84,10 @@ const
       form = Form.useFormInstance<FormValues>(),
       message = useSafeMessage(),
       watchedType = Form.useWatch("type", form),
+      watchedName = Form.useWatch("name", form),
       // 首帧 useWatch 字段可能未注册，兜底读取表单当前值
       currentType: MonsterType | undefined = watchedType ?? form.getFieldValue("type"),
+      currentName: string = watchedName ?? form.getFieldValue("name") ?? "",
       [menuState, setMenuState] = useState<MenuState | null>(null),
       [editingName, setEditingName] = useState<string | null>(null),
       // 选项按最近使用顺序（Go 侧维护键序），并按当前类型过滤
@@ -100,7 +103,7 @@ const
        * 数量被回填时 toast 提示
        * @param name 选中的名称
        */
-      handleNameSelect = (name: string): void => {
+      handleNameSelect = useCallback((name: string): void => {
         cascadeOnNameSelect(name)
           .then((result) => {
             // 无绑定记录时不回填，保留用户当前输入
@@ -118,7 +121,17 @@ const
           .catch((): void => {
             // 级联失败时保留表单现状
           });
-      },
+      }, [form, message]),
+      /** 滚轮切换名称：先更新表单名称再触发级联 */
+      handleWheelCycle = useCallback((nextName: string): void => {
+        form.setFieldsValue({ name: nextName });
+        handleNameSelect(nextName);
+      }, [form, handleNameSelect]),
+      wheelRef = useWheelCycle<HTMLDivElement>({
+        items: nameOptions.map((option) => option.value),
+        onCycle: handleWheelCycle,
+        value: currentName,
+      }),
       /** 关闭右键菜单 */
       closeMenu = useCallback((): void => {
         setMenuState(null);
@@ -189,12 +202,13 @@ const
     // #region 渲染
     return (
       <>
-        <Form.Item
-          label={MONSTER_NAME_LABEL}
-          name="name"
-          rules={REQUIRED_RULE("请输入怪物名称")}
-        >
-          <AutoComplete
+        <div className={styles.wheelField} ref={wheelRef}>
+          <Form.Item
+            label={MONSTER_NAME_LABEL}
+            name="name"
+            rules={REQUIRED_RULE("请输入怪物名称")}
+          >
+            <AutoComplete
             allowClear
             onSelect={handleNameSelect}
             optionRender={(option) => {
@@ -218,9 +232,10 @@ const
                 </div>
               );
             }}
-            options={nameOptions}
-          />
-        </Form.Item>
+              options={nameOptions}
+            />
+          </Form.Item>
+        </div>
         <ContextMenu
           left={menuState?.clientX ?? ZERO}
           onClose={closeMenu}

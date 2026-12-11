@@ -57,6 +57,10 @@ export interface FormItemsProps {
    */
   onResumeTimer: () => Promise<void>;
   /**
+   * 重置计时器回调
+   */
+  onResetTimer: () => Promise<void>;
+  /**
    * 设为指定类型的默认名称回调
    * @param type 怪物类型
    * @param name 默认怪物名称

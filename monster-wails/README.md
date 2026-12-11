@@ -30,8 +30,9 @@ cd frontend && yarn install && cd ..
 # 开发模式（热更新）
 wails dev
 
-# 生产构建（输出 build/bin/monster-wails.app，并注入本地化目录汉化系统对话框）
-./build.sh
+# 三端一键构建（在仓库任意目录执行：并行构建 Web 前端 dist/、Windows exe+zip、macOS app 并注入本地化目录）
+# 构建前会自动校验各端版本号一致，结束后自动还原 yarn.lock 并清理 package-lock.json
+./monster-wails/build.sh
 ```
 
 ## 测试与检查

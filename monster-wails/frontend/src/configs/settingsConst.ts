@@ -74,6 +74,28 @@ export const
   SETTINGS_NOTIFY_TIMER_END_LABEL = "计时结束",
   /** 设置页标题 */
   SETTINGS_PAGE_TITLE = "设置",
+  /** 设置页-可点菜配置区块标题 */
+  SETTINGS_SECTION_DISH = "可点菜配置",
+  /** 默认可点菜行前缀字样 */
+  DEFAULT_DISH_ROW_TITLE = "可点菜",
+  /** 可点菜行字样输入标签 */
+  DISH_ROW_TITLE_LABEL = "可点菜字样",
+  /** 可点菜行字样输入占位 */
+  DISH_ROW_TITLE_PLACEHOLDER = "可点菜",
+  /** 可点菜配置弹窗标题后缀 */
+  DISH_EDITOR_TITLE_SUFFIX = "可点菜配置",
+  /** 可点菜展示名称输入占位 */
+  DISH_LABEL_PLACEHOLDER = "展示名称（如：太子）",
+  /** 可点菜对应怪物名称输入占位 */
+  DISH_MONSTER_PLACEHOLDER = "对应怪物名称（如：雷火太子）",
+  /** 添加可点菜按钮文案 */
+  DISH_ADD_BUTTON_TEXT = "添加可点菜",
+  /** 可点菜保存按钮文案 */
+  DISH_SAVE_BUTTON_TEXT = "保存",
+  /** 可点菜保存成功提示 */
+  DISH_SAVE_SUCCESS_MESSAGE = "可点菜配置已保存",
+  /** 可点菜配置说明 */
+  DISH_EDITOR_EXTRA = "页面卡片不展示可点菜；点击截图时，在「本世界已无」上方附带该类型可点菜 Tag（仅展示名称；对应怪物名用于定位消除）",
   /** 设置页-关闭行为区块标题 */
   SETTINGS_SECTION_CLOSE = "关闭行为",
   /** 设置页-快捷键区块标题 */

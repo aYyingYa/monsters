@@ -344,14 +344,8 @@ func (s *Store) LoadHistory() (types.HistoryState, error) {
 		return types.HistoryState{}, err
 	}
 	if state == nil {
-		return types.HistoryState{
-			NameMonsterMap: types.NameMonsterMap{},
-			NameOrder:      []string{},
-			FormDefaults: types.FormDefaults{
-				CountByName: map[string]string{},
-				NameByType:  map[types.MonsterType]string{},
-			},
-		}, nil
+		// 首次启动（无 history.json）时加载系统内置的名称与数量初始值；已有文件则完全以用户记录为准
+		return loadDefaultHistory(), nil
 	}
 	// 旧版单数量结构的记录没有 counts 字段（解析后为 nil），过滤丢弃避免脏数据
 	for name, record := range state.NameMonsterMap {
@@ -388,7 +382,8 @@ func (s *Store) LoadHistory() (types.HistoryState, error) {
 	if state.FormDefaults.NameByType == nil {
 		state.FormDefaults.NameByType = map[types.MonsterType]string{}
 	}
-	return *state, nil
+	// 将系统内置初始名称与数量合并到用户选项中（用户已有配置优先）
+	return mergeDefaultHistory(*state), nil
 }
 
 // SaveHistory 覆写历史状态

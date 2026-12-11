@@ -79,6 +79,8 @@ interface WailsAppBindings {
   GetWindowMode: () => Promise<WindowModeInfo>;
   SetFloatingMode: (enabled: boolean) => Promise<string>;
   SetFloatingClickThrough: (enabled: boolean) => Promise<AppSettings>;
+  HideMainWindow: (remember: boolean) => Promise<void>;
+  ConfirmQuit: (remember: boolean) => Promise<void>;
   ResetFloatingPosition: () => Promise<void>;
   GetWindowPosition: () => Promise<WindowPosition>;
   SetWindowPosition: (posX: number, posY: number) => Promise<void>;

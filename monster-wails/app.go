@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
@@ -18,6 +19,7 @@ import (
 	"monster-wails/internal/notify"
 	"monster-wails/internal/storage"
 	"monster-wails/internal/transfer"
+	"monster-wails/internal/tray"
 	"monster-wails/internal/types"
 	"monster-wails/internal/windowutil"
 )
@@ -101,6 +103,8 @@ type App struct {
 	stopOnce sync.Once
 	// stopSync 心跳与看门狗停止信号
 	stopSync chan struct{}
+	// forceQuit 强制退出标记（托盘退出或用户确认直接关闭时置位，跳过隐藏至托盘拦截）
+	forceQuit atomic.Bool
 	// hotkeys 全局快捷键管理器
 	hotkeys hotkey.Manager
 	// snapshotMu 表单快照互斥锁
@@ -256,20 +260,42 @@ func (a *App) startup(ctx context.Context) {
 	}()
 }
 
-// shutdown Wails 关闭回调（兜底停止心跳与浮窗子进程）
+// shutdown Wails 关闭回调（兜底停止心跳、浮窗子进程并移除托盘图标）
 func (a *App) shutdown(ctx context.Context) {
 	logStartup("OnShutdown called")
+	tray.Stop()
 	a.stopServices()
 }
 
-// onBeforeClose Wails 窗口关闭前回调，主进程关闭时清理快捷键并联动关闭浮窗
+// onBeforeClose Wails 窗口关闭前回调：按关闭行为配置决定直接退出、隐藏至托盘或弹窗询问
 func (a *App) onBeforeClose(ctx context.Context) bool {
-	logStartup("OnBeforeClose called")
-	a.stopServices()
-	if a.hotkeys != nil {
-		_ = a.hotkeys.Close()
+	logStartup("OnBeforeClose called (floating=%v, forceQuit=%v)", a.floatingOnly, a.forceQuit.Load())
+	// 浮窗进程无托盘；已确认退出时执行完整资源清理后放行
+	if a.floatingOnly || a.forceQuit.Load() {
+		a.stopServices()
+		if a.hotkeys != nil {
+			_ = a.hotkeys.Close()
+		}
+		tray.Stop()
+		return false
 	}
-	return false
+	settings := a.currentSettings()
+	if settings.RememberCloseAction {
+		if settings.CloseAction == types.CloseActionQuit {
+			a.stopServices()
+			if a.hotkeys != nil {
+				_ = a.hotkeys.Close()
+			}
+			tray.Stop()
+			return false
+		}
+		logStartup("OnBeforeClose: hide main window to tray")
+		runtime.WindowHide(ctx)
+		return true
+	}
+	// 未记住选择：拦截关闭，通知前端弹出行为确认框
+	emitCloseRequested(ctx)
+	return true
 }
 
 // #endregion

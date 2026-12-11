@@ -18,6 +18,16 @@ const (
 // 格式："Ctrl+Alt+F3"，修饰键 Ctrl/Alt/Shift/Meta 组合 + F1-F12 / 0-9 / A-Z
 type HotkeyBinding string
 
+// CloseAction 主窗口关闭按钮行为
+type CloseAction string
+
+const (
+	// CloseActionTray 隐藏至系统托盘（浮窗、心跳与快捷键继续运行）
+	CloseActionTray CloseAction = "tray"
+	// CloseActionQuit 直接退出应用
+	CloseActionQuit CloseAction = "quit"
+)
+
 // Settings 应用设置（settings.json 持久化）
 type Settings struct {
 	// Hotkeys 动作到快捷键的映射（缺失动作回退默认绑定）
@@ -30,6 +40,10 @@ type Settings struct {
 	NotifyOnLimitReached bool `json:"notifyOnLimitReached"`
 	// NotifyDurationMs 系统通知横幅自动收起时长（毫秒，Windows 生效）
 	NotifyDurationMs int `json:"notifyDurationMs"`
+	// CloseAction 主窗口关闭按钮行为（tray=隐藏至托盘，quit=直接退出）
+	CloseAction CloseAction `json:"closeAction"`
+	// RememberCloseAction 是否记住关闭按钮行为（false 时每次点击关闭按钮弹窗询问）
+	RememberCloseAction bool `json:"rememberCloseAction"`
 	// FloatingMode 浮窗模式（独立无边框置顶子进程窗口）
 	FloatingMode bool `json:"floatingMode"`
 	// FloatingClickThrough 浮窗鼠标穿透（开启后浮窗不响应鼠标事件）

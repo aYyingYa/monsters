@@ -49,6 +49,7 @@ func isFloatingProcess() bool {
 // startMainServices 主进程启动：写入初始计时快照与心跳，并按设置恢复浮窗
 func (a *App) startMainServices() {
 	a.persistTimerState()
+	a.startTray()
 	go a.runHeartbeat()
 	if a.currentSettings().FloatingMode {
 		time.AfterFunc(floatingStartupDelay, func() {

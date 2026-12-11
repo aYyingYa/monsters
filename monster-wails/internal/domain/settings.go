@@ -36,6 +36,9 @@ var ErrHotkeyInvalid = errors.New("快捷键格式非法")
 // ErrNotifyDurationInvalid 通知显示时长超出合法范围
 var ErrNotifyDurationInvalid = fmt.Errorf("通知显示时长需在 %d~%d 毫秒之间", MinNotifyDurationMs, MaxNotifyDurationMs)
 
+// ErrCloseActionInvalid 关闭按钮行为非法
+var ErrCloseActionInvalid = errors.New("关闭按钮行为仅支持 tray（隐藏至托盘）或 quit（直接关闭）")
+
 // DefaultSettings 返回默认设置（三个计时动作默认 Ctrl+F1/F2/F3，通知全开，通知时长 800ms）
 func DefaultSettings() types.Settings {
 	return types.Settings{
@@ -48,6 +51,8 @@ func DefaultSettings() types.Settings {
 		NotifyOnTimerEnd:     true,
 		NotifyOnLimitReached: true,
 		NotifyDurationMs:     DefaultNotifyDurationMs,
+		CloseAction:          types.CloseActionTray,
+		RememberCloseAction:  false,
 		FloatingMode:         false,
 		FloatingX:            -1,
 		FloatingY:            -1,
@@ -118,6 +123,10 @@ func MergeSettings(stored types.Settings) types.Settings {
 	if stored.NotifyDurationMs > 0 {
 		merged.NotifyDurationMs = stored.NotifyDurationMs
 	}
+	if stored.CloseAction == types.CloseActionTray || stored.CloseAction == types.CloseActionQuit {
+		merged.CloseAction = stored.CloseAction
+	}
+	merged.RememberCloseAction = stored.RememberCloseAction
 	merged.FloatingMode = stored.FloatingMode
 	merged.FloatingClickThrough = stored.FloatingClickThrough
 	merged.FloatingX = stored.FloatingX
@@ -132,6 +141,12 @@ func MergeSettings(stored types.Settings) types.Settings {
 func ValidateSettings(settings types.Settings) (types.Settings, error) {
 	if settings.NotifyDurationMs < MinNotifyDurationMs || settings.NotifyDurationMs > MaxNotifyDurationMs {
 		return types.Settings{}, ErrNotifyDurationInvalid
+	}
+	if settings.CloseAction == "" {
+		settings.CloseAction = types.CloseActionTray
+	}
+	if settings.CloseAction != types.CloseActionTray && settings.CloseAction != types.CloseActionQuit {
+		return types.Settings{}, ErrCloseActionInvalid
 	}
 	seen := map[types.HotkeyBinding]types.HotkeyAction{}
 	normalized := map[types.HotkeyAction]types.HotkeyBinding{}

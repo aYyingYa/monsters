@@ -39,6 +39,16 @@ export const getSettings = (): Promise<AppSettings> => getBindings().GetSettings
   setFloatingClickThrough = (enabled: boolean): Promise<AppSettings> =>
     getBindings().SetFloatingClickThrough(enabled),
   /**
+   * 隐藏主窗口至系统托盘
+   * @param remember 是否记住「隐藏至托盘」选择
+   */
+  hideMainWindow = (remember: boolean): Promise<void> => getBindings().HideMainWindow(remember),
+  /**
+   * 确认直接退出应用
+   * @param remember 是否记住「直接关闭」选择
+   */
+  confirmQuit = (remember: boolean): Promise<void> => getBindings().ConfirmQuit(remember),
+  /**
    * 重置浮窗位置为屏幕居中
    */
   resetFloatingPosition = (): Promise<void> => getBindings().ResetFloatingPosition(),

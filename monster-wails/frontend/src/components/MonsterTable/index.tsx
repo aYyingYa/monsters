@@ -38,7 +38,6 @@ const MonsterTable: React.FC<MonsterTableProps> = (props) => {
         showQuickJumper: true,
         showSizeChanger: true,
         showTotal: (total) => `共 ${total} 条`,
-        total: monsters.length,
       }}
       rowKey={(record) => record.id}
       style={{ borderRadius: "8px" }}

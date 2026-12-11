@@ -8,6 +8,16 @@ export interface HotkeyRecorderProps {
   onChange: (binding: string) => void;
 }
 
+import type { AppSettings } from "../../types/settings";
+
+/** 关闭行为设置卡片属性 */
+export interface CloseBehaviorCardProps {
+  /** 当前应用设置 */
+  settings: AppSettings;
+  /** 保存设置回调 */
+  onSave: (next: AppSettings) => Promise<void>;
+}
+
 /** 通知显示时长配置行属性 */
 export interface NotifyDurationRowProps {
   /** 展示标签 */

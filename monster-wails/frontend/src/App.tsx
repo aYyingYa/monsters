@@ -1,5 +1,6 @@
 import { GUAJIDI_PATH, HOME_PATH, SETTINGS_PATH, resolveRoutePath, useHashPath } from "./router/hashRouter";
 import BottomNav from "./components/BottomNav";
+import CloseConfirmModal from "./components/CloseConfirmModal";
 import FloatingPanel from "./components/FloatingPanel";
 import GuajidiPage from "./pages/GuajidiPage";
 import HomePage from "./pages/HomePage";
@@ -7,7 +8,7 @@ import React, { useEffect, useState } from "react";
 import SettingsPage from "./pages/SettingsPage";
 import styles from "./App.module.less";
 import type { WindowModeInfo } from "./types/settings";
-import { getWindowMode } from "./services/wailsBridge";
+import { getWindowMode, onCloseRequested } from "./services/wailsBridge";
 
 // #region 应用主组件
 
@@ -21,7 +22,21 @@ const App: React.FC = () => {
     rawPath = useHashPath(),
     path = resolveRoutePath(rawPath),
     /** 窗口模式（null 为加载中，期间展示启动占位） */
-    [windowMode, setWindowMode] = useState<WindowModeInfo | null>(null);
+    [windowMode, setWindowMode] = useState<WindowModeInfo | null>(null),
+    /** 关闭行为确认弹窗是否打开 */
+    [closeModalOpen, setCloseModalOpen] = useState(false);
+
+  // 订阅 Go 侧关闭按钮拦截事件：未记住选择时弹出行为确认框
+  useEffect(() => {
+    if (windowMode === null || windowMode.floating) {
+      return (): void => {
+        // 加载中或浮窗进程无需订阅关闭事件
+      };
+    }
+    return onCloseRequested(() => {
+      setCloseModalOpen(true);
+    });
+  }, [windowMode]);
 
   // 根路径重定向到首页（替换 hash 触发重渲染）
   useEffect(() => {
@@ -64,6 +79,12 @@ const App: React.FC = () => {
         {path === SETTINGS_PATH && <SettingsPage />}
       </main>
       <BottomNav activePath={path} />
+      <CloseConfirmModal
+        onCancel={() => {
+          setCloseModalOpen(false);
+        }}
+        open={closeModalOpen}
+      />
     </div>
   );
   // #endregion

@@ -10,6 +10,8 @@ import type { ColumnsType } from "antd/es/table";
 import type { SortOrder } from "antd/es/table/interface";
 import type { Monster } from "../types/App";
 import { Button, Popconfirm, Space, Tag } from "antd";
+import NameFilterDropdown from "../components/MonsterTable/NameFilterDropdown";
+import { filterMonsterByName } from "../utils/monsterFilter";
 import dayjs from "dayjs";
 import { formatElapsedTime } from "../utils/calc";
 
@@ -75,7 +77,16 @@ const
     },
     {
       dataIndex: "name",
+      filterDropdown: ({ clearFilters, confirm, selectedKeys, setSelectedKeys }) => (
+        <NameFilterDropdown
+          onClear={clearFilters}
+          onConfirm={confirm}
+          onSelect={setSelectedKeys}
+          selectedKeys={selectedKeys}
+        />
+      ),
       key: "name",
+      onFilter: (value, record) => filterMonsterByName(record.name, String(value)),
       title: "怪物名称",
     },
     {

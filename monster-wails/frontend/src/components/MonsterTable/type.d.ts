@@ -31,3 +31,25 @@ interface MonsterTableProps {
 }
 
 export type { MonsterTableProps };
+
+/**
+ * 名称模糊筛选下拉框属性
+ */
+export interface NameFilterDropdownProps {
+  /**
+   * 当前选中的筛选键
+   */
+  selectedKeys: React.Key[];
+  /**
+   * 更新筛选键
+   */
+  onSelect: (keys: React.Key[]) => void;
+  /**
+   * 确认筛选
+   */
+  onConfirm: (options?: { closeDropdown: boolean }) => void;
+  /**
+   * 清空筛选
+   */
+  onClear?: (options?: { closeDropdown: boolean }) => void;
+}

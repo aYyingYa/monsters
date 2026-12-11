@@ -5,6 +5,9 @@ import type { MonsterFormValues } from "./App";
 /** 全局快捷键动作标识 */
 export type HotkeyAction = "timerStart" | "timerPauseResume" | "timerStop";
 
+/** 主窗口关闭按钮行为（tray=隐藏至托盘，quit=直接退出） */
+export type CloseAction = "tray" | "quit";
+
 /** 应用设置 */
 export interface AppSettings {
   /**
@@ -27,6 +30,14 @@ export interface AppSettings {
    * 系统通知横幅自动收起时长（毫秒，Windows 生效）
    */
   notifyDurationMs: number;
+  /**
+   * 主窗口关闭按钮行为（tray=隐藏至托盘，quit=直接退出）
+   */
+  closeAction: CloseAction;
+  /**
+   * 是否记住关闭按钮行为（false 时每次点击关闭按钮弹窗询问）
+   */
+  rememberCloseAction: boolean;
   /**
    * 浮窗模式（独立无边框置顶子窗口）
    */

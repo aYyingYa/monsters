@@ -45,11 +45,14 @@ export {
   previewChudiImport,
   previewGuajidiImport,
 } from "./bridge/transferBridge";
+export { onCloseRequested } from "./bridge/runtimeBridge";
 export {
+  confirmQuit,
   getFormSnapshot,
   getSettings,
   getWindowMode,
   getWindowPosition,
+  hideMainWindow,
   resetFloatingPosition,
   saveSettings,
   setActiveDate,

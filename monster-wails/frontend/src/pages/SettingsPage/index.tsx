@@ -20,6 +20,7 @@ import {
   SETTINGS_VERSION_PREFIX,
 } from "../../configs";
 import { Button, Card, Space, Spin, Switch, Typography } from "antd";
+import CloseBehaviorCard from "./CloseBehaviorCard";
 import React, { useEffect, useState } from "react";
 import HotkeyRecorder from "./HotkeyRecorder";
 import NotifyDurationRow from "./NotifyDurationRow";
@@ -229,6 +230,10 @@ const SettingsPage: React.FC = () => {
             value={settings.notifyDurationMs}
           />
         </Card>
+        <CloseBehaviorCard
+          onSave={saveAndApply}
+          settings={settings}
+        />
         <Card
           size="small"
           title={SETTINGS_SECTION_WINDOW}

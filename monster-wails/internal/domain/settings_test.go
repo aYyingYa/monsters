@@ -20,6 +20,9 @@ func TestDefaultSettings(t *testing.T) {
 	if settings.NotifyDurationMs != DefaultNotifyDurationMs {
 		t.Errorf("默认通知时长 = %d，期望 %d", settings.NotifyDurationMs, DefaultNotifyDurationMs)
 	}
+	if settings.CloseAction != types.CloseActionTray || settings.RememberCloseAction {
+		t.Errorf("默认关闭行为应为 tray 且不记住选择，得到 (%q, %v)", settings.CloseAction, settings.RememberCloseAction)
+	}
 	if settings.FloatingMode {
 		t.Errorf("默认不应开启浮窗模式")
 	}
@@ -77,6 +80,15 @@ func TestMergeSettings(t *testing.T) {
 	stored.FloatingY = 240
 	if merged = MergeSettings(stored); !merged.HasFloatingPosition {
 		t.Errorf("旧版负坐标 (%d, %d) 应识别为已记录位置", stored.FloatingX, stored.FloatingY)
+	}
+	stored.CloseAction = types.CloseActionQuit
+	stored.RememberCloseAction = true
+	if merged = MergeSettings(stored); merged.CloseAction != types.CloseActionQuit || !merged.RememberCloseAction {
+		t.Errorf("合并后关闭行为 = (%q, %v)，期望 (quit, true)", merged.CloseAction, merged.RememberCloseAction)
+	}
+	stored.CloseAction = ""
+	if merged = MergeSettings(stored); merged.CloseAction != types.CloseActionTray {
+		t.Errorf("旧版缺失关闭行为时应回退 tray，得到 %q", merged.CloseAction)
 	}
 }
 
@@ -154,6 +166,22 @@ func TestValidateSettings(t *testing.T) {
 			if _, err := ValidateSettings(settings); err != nil {
 				t.Errorf("NotifyDurationMs=%d 校验失败: %v", valid, err)
 			}
+		}
+	})
+	t.Run("关闭行为校验与空值归一", func(t *testing.T) {
+		settings := DefaultSettings()
+		settings.CloseAction = "invalid"
+		if _, err := ValidateSettings(settings); !errors.Is(err, ErrCloseActionInvalid) {
+			t.Errorf("非法关闭行为 err = %v，期望 ErrCloseActionInvalid", err)
+		}
+		settings.CloseAction = ""
+		validated, err := ValidateSettings(settings)
+		if err != nil || validated.CloseAction != types.CloseActionTray {
+			t.Errorf("空关闭行为应归一为 tray，得到 (%q, %v)", validated.CloseAction, err)
+		}
+		settings.CloseAction = types.CloseActionQuit
+		if _, err := ValidateSettings(settings); err != nil {
+			t.Errorf("合法关闭行为 quit 校验失败: %v", err)
 		}
 	})
 }

@@ -7,6 +7,7 @@ import HomePage from "./pages/HomePage";
 import React, { useEffect, useState } from "react";
 import SettingsPage from "./pages/SettingsPage";
 import styles from "./App.module.less";
+import UpdateModal from "./components/UpdateModal";
 import type { WindowModeInfo } from "./types/settings";
 import { getWindowMode, onCloseRequested } from "./services/wailsBridge";
 
@@ -85,6 +86,7 @@ const App: React.FC = () => {
         }}
         open={closeModalOpen}
       />
+      <UpdateModal />
     </div>
   );
   // #endregion

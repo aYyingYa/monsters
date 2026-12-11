@@ -53,6 +53,7 @@ func DefaultSettings() types.Settings {
 		NotifyDurationMs:     DefaultNotifyDurationMs,
 		CloseAction:          types.CloseActionTray,
 		RememberCloseAction:  false,
+		AutoCheckUpdate:      true,
 		FloatingMode:         false,
 		FloatingX:            -1,
 		FloatingY:            -1,
@@ -127,6 +128,8 @@ func MergeSettings(stored types.Settings) types.Settings {
 		merged.CloseAction = stored.CloseAction
 	}
 	merged.RememberCloseAction = stored.RememberCloseAction
+	merged.AutoCheckUpdate = stored.AutoCheckUpdate
+	merged.IgnoredUpdateVersion = strings.TrimSpace(stored.IgnoredUpdateVersion)
 	merged.FloatingMode = stored.FloatingMode
 	merged.FloatingClickThrough = stored.FloatingClickThrough
 	merged.FloatingX = stored.FloatingX

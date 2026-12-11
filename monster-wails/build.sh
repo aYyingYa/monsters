@@ -69,6 +69,11 @@ build_desktop() {
   # 注入空的 zh-Hans.lproj / en.lproj，使系统打开/保存对话框按钮随系统语言显示中文
   mkdir -p "$APP_RESOURCES/zh-Hans.lproj" "$APP_RESOURCES/en.lproj"
   echo "    已注入本地化目录：$APP_RESOURCES/{zh-Hans,en}.lproj"
+
+  echo "==> 打包 macOS 自动更新压缩包并生成 SHA256 校验文件..."
+  rm -f build/bin/monster-wails-macos-arm64.zip
+  ditto -c -k --sequesterRsrc --keepParent "$SCRIPT_DIR/build/bin/monster-wails.app" "$SCRIPT_DIR/build/bin/monster-wails-macos-arm64.zip"
+  (cd "$SCRIPT_DIR/build/bin" && shasum -a 256 monster-wails-windows-amd64.zip monster-wails-macos-arm64.zip > checksums.txt)
 }
 
 # 2. 并行执行 Web 前端与 Wails 桌面端构建
@@ -104,4 +109,6 @@ echo "==> [3/3] 三端构建全部成功，产物清单："
 ls -lh "$REPO_ROOT/dist/index.html" \
   "$SCRIPT_DIR/build/bin/monster.exe" \
   "$SCRIPT_DIR/build/bin/monster-wails-windows-amd64.zip" \
+  "$SCRIPT_DIR/build/bin/monster-wails-macos-arm64.zip" \
+  "$SCRIPT_DIR/build/bin/checksums.txt" \
   "$SCRIPT_DIR/build/bin/monster-wails.app/Contents/MacOS/monster"

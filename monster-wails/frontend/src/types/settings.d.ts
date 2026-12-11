@@ -39,6 +39,14 @@ export interface AppSettings {
    */
   rememberCloseAction: boolean;
   /**
+   * 启动应用时自动检查更新
+   */
+  autoCheckUpdate: boolean;
+  /**
+   * 启动自动检查时忽略的版本标签（如 v1.3.0）
+   */
+  ignoredUpdateVersion: string;
+  /**
    * 浮窗模式（独立无边框置顶子窗口）
    */
   floatingMode: boolean;

@@ -53,6 +53,22 @@ yarn test
 - 锄地页：按游戏日期（凌晨 4 点换日）记录怪物击杀，类型/名称/数量三级级联（默认值 + 最近使用双体系），计时器（开始/暂停/继续/结束/取消、不计用时补录），小怪 2000 / 精英 400 上限统计卡片（剩余、车数预估、本世界已无名单、点击复制进度、卡片截图入剪贴板），记录表格增删改 + 筛选排序。
 - 呱唧地页：账号卡片增删改查（uid/账号名/账号/密码），点击复制 uid / uid+账号名 / 账号+密码，账号脱敏展示，额外信息按规则高亮（当天起/次日起/每周星期，锚定保存时间，每分钟重算）。
 
+## 自动更新与发版
+
+应用启动 3 秒后自动静默检查 Gitee Releases（默认 `aYyingYa/monsters`，可在设置页关闭），也可在「设置 → 关于与更新」手动检查更新。发现新版本时弹窗展示更新日志，支持忽略该版本或一键下载、SHA256 校验、自动替换并重启。
+
+发布新版本时，先执行 `./monster-wails/build.sh` 构建产物（生成 Windows zip、`monster-wails-macos-arm64.zip` 与 `checksums.txt`），再执行一键发版脚本：
+
+```bash
+# 方式一：终端隐藏输入令牌（推荐，令牌不进入 shell 历史）
+./monster-wails/release.sh
+
+# 方式二：通过环境变量传入令牌
+GITEE_TOKEN=<你的私人令牌> ./monster-wails/release.sh
+```
+
+脚本会自动获取 Gitee 用户名（若仓库不存在则自动创建**公开仓库**）、同步 `internal/updater/gitee.go` 的 `DefaultOwner`、按 `CHANGELOG.md` 当前版本段落创建/更新 Release，并上传 `monster-wails-windows-amd64.zip`、`monster-wails-macos-arm64.zip`、`checksums.txt` 三个附件（同名附件自动覆盖）。也可手动在 Gitee 网页上传这三个文件。
+
 ## 更新历史
 
 版本变更记录见根目录 [CHANGELOG.md](../CHANGELOG.md)。

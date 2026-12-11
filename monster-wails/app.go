@@ -22,6 +22,7 @@ import (
 	"monster-wails/internal/transfer"
 	"monster-wails/internal/tray"
 	"monster-wails/internal/types"
+	"monster-wails/internal/updater"
 	"monster-wails/internal/windowutil"
 )
 
@@ -118,6 +119,10 @@ type App struct {
 	hasSnapshot bool
 	// activeDate 前端当前选中的游戏日期（快照同步，快捷键结束记录落库日期）
 	activeDate string
+	// updateMu 待更新版本信息互斥锁
+	updateMu sync.Mutex
+	// pendingUpdate 最近一次检查到的可更新版本（自动下载仅允许使用该快照，防止任意 URL 下载）
+	pendingUpdate updater.UpdateInfo
 }
 
 // NewApp 创建主进程应用实例；存储目录不可用时直接 panic（桌面端无法在无持久化下工作）
@@ -242,6 +247,7 @@ func (a *App) startup(ctx context.Context) {
 		return
 	}
 	a.startMainServices()
+	a.startAutoUpdateCheck()
 	logStartup("startMainServices done")
 	if goruntime.GOOS == "darwin" {
 		a.macWindowHooksInstalled = windowutil.InstallMainWindowHooks(a.handleWindowCloseRequest, a.showMainWindow)

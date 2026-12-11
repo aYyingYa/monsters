@@ -19,4 +19,5 @@ export type {
   TimerMode,
   TimerState,
 } from "./summary";
+export type { UpdateInfo } from "./update";
 // #endregion

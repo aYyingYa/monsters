@@ -8,10 +8,12 @@ import type { AppSettings } from "../../types/settings";
 
 const
   BASE_SETTINGS: AppSettings = {
+    autoCheckUpdate: true,
     closeAction: "tray",
     floatingClickThrough: false,
     floatingMode: false,
     hotkeys: {},
+    ignoredUpdateVersion: "",
     notifyDurationMs: 800,
     notifyOnHotkey: true,
     notifyOnLimitReached: true,

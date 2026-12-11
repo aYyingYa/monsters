@@ -26,6 +26,7 @@ import React, { useEffect, useState } from "react";
 import HotkeyRecorder from "./HotkeyRecorder";
 import NotifyDurationRow from "./NotifyDurationRow";
 import styles from "./index.module.less";
+import UpdateSettingsCard from "./UpdateSettingsCard";
 import useSafeMessage from "../../hooks/useSafeMessage";
 import { toErrorMessage } from "../../utils/error";
 import {
@@ -270,6 +271,11 @@ const SettingsPage: React.FC = () => {
           </div>
           <Typography.Text type="secondary">{SETTINGS_FLOATING_EXTRA}</Typography.Text>
         </Card>
+        <UpdateSettingsCard
+          onSave={saveAndApply}
+          settings={settings}
+          version={windowMode?.version ?? ""}
+        />
         <Typography.Text
           className={styles.version}
           type="secondary"

@@ -27,3 +27,13 @@ export interface NotifyDurationRowProps {
   /** 合法时长提交回调 */
   onSave: (durationMs: number) => void;
 }
+
+/** 关于与更新设置卡片属性 */
+export interface UpdateSettingsCardProps {
+  /** 当前应用设置 */
+  settings: AppSettings;
+  /** 当前应用版本号 */
+  version: string;
+  /** 保存设置回调 */
+  onSave: (next: AppSettings) => Promise<void>;
+}

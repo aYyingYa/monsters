@@ -46,7 +46,17 @@ export {
   previewChudiImport,
   previewGuajidiImport,
 } from "./bridge/transferBridge";
-export { onCloseRequested } from "./bridge/runtimeBridge";
+export {
+  onCloseRequested,
+  onUpdateAvailable,
+  onUpdateProgress,
+  openExternalURL,
+} from "./bridge/runtimeBridge";
+export {
+  checkForUpdate,
+  downloadAndApplyUpdate,
+  ignoreUpdateVersion,
+} from "./bridge/updateBridge";
 export {
   confirmQuit,
   getFormSnapshot,
@@ -72,4 +82,5 @@ export type {
   GuajidiTransferData,
 } from "../types/transfer";
 export type { AppSettings, HotkeyAction, WindowModeInfo, WindowPosition } from "../types/settings";
+export type { UpdateInfo } from "../types/update";
 // #endregion

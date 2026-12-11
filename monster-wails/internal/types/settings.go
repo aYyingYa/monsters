@@ -1,5 +1,7 @@
 package types
 
+import "encoding/json"
+
 // #region 设置模型
 
 // HotkeyAction 全局快捷键动作标识
@@ -44,6 +46,10 @@ type Settings struct {
 	CloseAction CloseAction `json:"closeAction"`
 	// RememberCloseAction 是否记住关闭按钮行为（false 时每次点击关闭按钮弹窗询问）
 	RememberCloseAction bool `json:"rememberCloseAction"`
+	// AutoCheckUpdate 启动应用时自动检查更新（旧版配置缺失该字段时默认开启）
+	AutoCheckUpdate bool `json:"autoCheckUpdate"`
+	// IgnoredUpdateVersion 启动自动检查时忽略的版本标签（如 v1.3.0；手动检查不受限）
+	IgnoredUpdateVersion string `json:"ignoredUpdateVersion"`
 	// FloatingMode 浮窗模式（独立无边框置顶子进程窗口）
 	FloatingMode bool `json:"floatingMode"`
 	// FloatingClickThrough 浮窗鼠标穿透（开启后浮窗不响应鼠标事件）
@@ -64,6 +70,17 @@ type WindowModeInfo struct {
 	Floating bool `json:"floating"`
 	// Version 应用版本号
 	Version string `json:"version"`
+}
+
+// UnmarshalJSON 反序列化设置：旧版 settings.json 缺少 autoCheckUpdate 字段时默认开启启动自动检查
+func (s *Settings) UnmarshalJSON(data []byte) error {
+	type settingsAlias Settings
+	decoded := settingsAlias{AutoCheckUpdate: true}
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		return err
+	}
+	*s = Settings(decoded)
+	return nil
 }
 
 // #endregion

@@ -10,6 +10,7 @@ import type {
   SummaryFormQuery,
   SummaryResult,
   TimerState,
+  UpdateInfo,
 } from "../../types/App";
 import type {
   ChudiImportPreview,
@@ -92,6 +93,10 @@ interface WailsAppBindings {
   GetFormSnapshot: () => Promise<TimerFormSnapshot>;
   TimerStartBySnapshot: () => Promise<TimerState>;
   TimerStopBySnapshot: () => Promise<RecordResult>;
+  // 自动更新
+  CheckForUpdate: (manual: boolean) => Promise<UpdateInfo>;
+  IgnoreUpdateVersion: (version: string) => Promise<void>;
+  DownloadAndApplyUpdate: () => Promise<void>;
 }
 
 declare global {

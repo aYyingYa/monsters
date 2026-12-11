@@ -20,10 +20,12 @@ vi.mock("../../services/wailsBridge", () => ({
 const
   CALL_COUNT_ONCE = 1,
   DEFAULT_SETTINGS: AppSettings = {
+    autoCheckUpdate: true,
     closeAction: "tray",
     floatingClickThrough: false,
     floatingMode: false,
     hotkeys: {},
+    ignoredUpdateVersion: "",
     notifyDurationMs: 800,
     notifyOnHotkey: true,
     notifyOnLimitReached: true,

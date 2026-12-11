@@ -112,6 +112,21 @@ const
     nameOrder: [],
   },
   /**
+   * 归一化 Go 侧返回的历史状态（nil 切片/映射序列化为 null 时回退为空集合，防止组件调用 filter/map 崩溃）
+   * @param state 原始历史状态
+   * @returns 归一化后的历史状态
+   */
+  normalizeHistoryState = (state: HistoryState): HistoryState => ({
+    dishItems: state.dishItems ?? [],
+    dishRowTitle: state.dishRowTitle || DEFAULT_DISH_ROW_TITLE,
+    formDefaults: {
+      countByName: state.formDefaults?.countByName ?? {},
+      nameByType: state.formDefaults?.nameByType ?? {},
+    },
+    nameMonsterMap: state.nameMonsterMap ?? {},
+    nameOrder: state.nameOrder ?? [],
+  }),
+  /**
    * 怪物名称与属性历史记录 Hook（持久化与变换规则在 Go 侧，本 Hook 维护前端镜像）
    * @returns 历史记录状态与操作
    */
@@ -125,7 +140,7 @@ const
        * @param state 最新历史状态
        */
       applyHistoryState = (state: HistoryState): void => {
-        setHistoryState(state);
+        setHistoryState(normalizeHistoryState(state));
       },
       /**
        * 保存可点菜行字样与配置列表
@@ -188,7 +203,7 @@ const
        * 从 Go 侧重新拉取历史状态（快捷键落库后同步级联默认值）
        */
       refreshHistory = useCallback(async (): Promise<void> => {
-        setHistoryState(await loadHistory());
+        setHistoryState(normalizeHistoryState(await loadHistory()));
       }, []);
     // #endregion
 
@@ -198,7 +213,7 @@ const
       (async (): Promise<void> => {
         const state = await loadHistory();
         if (!isCancelled) {
-          setHistoryState(state);
+          setHistoryState(normalizeHistoryState(state));
           setHistoryLoading(false);
         }
       })().catch((): void => {

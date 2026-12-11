@@ -3,7 +3,7 @@ import { createElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 import type { AppSettings } from "./types/settings";
-import type { FormValues, SummaryResult, TimerState } from "./types/App";
+import type { FormValues, HistoryState, SummaryResult, TimerState } from "./types/App";
 import {
   cascadeOnTypeChange,
   ensureDate,
@@ -46,6 +46,7 @@ vi.mock("./services/wailsBridge", () => ({
 
 const
   CALL_COUNT_ONCE = 1,
+  SUMMARY_CARD_COUNT = 2,
   ASYNC_TIMEOUT_MS = 3000,
   WAIT_OPTIONS = { timeout: ASYNC_TIMEOUT_MS },
   RUNNING_ELAPSED_MS = 1200,
@@ -244,5 +245,28 @@ describe("App 锄地页保活与快照同步", () => {
     expect(getFormSnapshot).toHaveBeenCalledTimes(CALL_COUNT_ONCE);
     expect(cascadeOnTypeChange).not.toHaveBeenCalled();
     expectNoEmptySnapshotPushed();
+  });
+
+  it("Go 首次启动返回 null 切片（dishItems/nameOrder/inWorldNames）时正常渲染不崩溃", async () => {
+    const
+      nullSliceHistory = {
+        ...EMPTY_HISTORY,
+        dishItems: null,
+        nameOrder: null,
+      } as unknown as HistoryState,
+      nullSliceSummary = {
+        default: { ...CARD_STUB, inWorldNames: null },
+        elite: { ...CARD_STUB, inWorldNames: null },
+      } as unknown as SummaryResult;
+    vi.mocked(loadHistory).mockResolvedValue(nullSliceHistory);
+    vi.mocked(getSummary).mockResolvedValue(nullSliceSummary);
+    vi.mocked(getFormSnapshot).mockResolvedValue(SNAPSHOT);
+    render(createElement(App));
+
+    await waitFor(() => {
+      expectFormValues("浊水", "26");
+    }, WAIT_OPTIONS);
+    expect(screen.getAllByText("本世界已无：")).toHaveLength(SUMMARY_CARD_COUNT);
+    expect(screen.queryByText("页面渲染出现异常")).not.toBeInTheDocument();
   });
 });

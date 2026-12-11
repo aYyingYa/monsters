@@ -1,8 +1,10 @@
 package storage
 
 import (
+	"encoding/json"
 	"fmt"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 
@@ -236,6 +238,29 @@ func TestStore_TimerStateConcurrentReadWrite(t *testing.T) {
 	}
 	if finalState.ActiveDate != "2026-12-50" || finalState.FormSnapshot.IsInCurrentWorld {
 		t.Errorf("最终状态不一致: %+v", finalState)
+	}
+}
+
+// #endregion
+
+// #region 历史记录空值序列化测试
+
+func TestLoadHistory_FreshStoreSerializesEmptyCollectionsNotNull(t *testing.T) {
+	store := newTestStore(t)
+	state, err := store.LoadHistory()
+	if err != nil {
+		t.Fatalf("空目录加载历史失败: %v", err)
+	}
+	if state.NameMonsterMap == nil || state.NameOrder == nil || state.DishItems == nil ||
+		state.FormDefaults.CountByName == nil || state.FormDefaults.NameByType == nil {
+		t.Fatalf("空目录历史存在 nil 集合: %+v", state)
+	}
+	encoded, err := json.Marshal(state)
+	if err != nil {
+		t.Fatalf("序列化历史失败: %v", err)
+	}
+	if strings.Contains(string(encoded), ":null") {
+		t.Errorf("序列化结果包含 null 集合，会导致前端 filter/map 崩溃: %s", string(encoded))
 	}
 }
 

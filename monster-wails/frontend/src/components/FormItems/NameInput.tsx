@@ -91,13 +91,13 @@ const
       [menuState, setMenuState] = useState<MenuState | null>(null),
       [editingName, setEditingName] = useState<string | null>(null),
       // 选项按最近使用顺序（Go 侧维护键序），并按当前类型过滤
-      nameOptions = nameOrder
+      nameOptions = (nameOrder ?? [])
         .filter((name) =>
           typeof currentType === "undefined" || nameMonsterMap[name]?.type === currentType
         )
         .map((name) => ({ label: name, value: name })),
       // 重名校验需排除当前编辑的名称自身
-      existingNames = nameOrder.filter((name) => name !== editingName),
+      existingNames = (nameOrder ?? []).filter((name) => name !== editingName),
       /**
        * 选中历史名称时回填其绑定类型，数量级联切换到该名称级联值（Go 侧计算）；
        * 数量被回填时 toast 提示

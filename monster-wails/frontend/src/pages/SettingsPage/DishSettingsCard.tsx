@@ -17,7 +17,7 @@ const
    * @returns 该类型可点菜列表
    */
   filterTypedDishes = (history: HistoryState | null, activeType: MonsterType): DishItem[] =>
-    history?.dishItems.filter((item) => item.type === activeType) ?? [],
+    (history?.dishItems ?? []).filter((item) => item.type === activeType),
   /**
    * 收集指定类型的历史怪物名称候选
    * @param history 历史状态
@@ -48,7 +48,7 @@ const
         return;
       }
       const
-        otherItems = history.dishItems.filter((item) => item.type !== activeType),
+        otherItems = (history.dishItems ?? []).filter((item) => item.type !== activeType),
         next = await saveDishConfig(rowTitle, [...otherItems, ...items]);
       setHistory(next);
     };

@@ -70,9 +70,9 @@ const
     [screenshotLoading, setScreenshotLoading] = useState(false),
     [dishModalOpen, setDishModalOpen] = useState(false),
     /** 当前卡片类型的可点菜列表（用于右键配置弹窗） */
-    typedDishes = dishItems.filter((item) => item.type === monsterType),
+    typedDishes = (dishItems ?? []).filter((item) => item.type === monsterType),
     /** 截图可点菜列表：剔除已进入「本世界已无」的对应怪物 */
-    availableDishes = typedDishes.filter((item) => !data.inWorldNames.includes(item.monsterName)),
+    availableDishes = typedDishes.filter((item) => !(data.inWorldNames ?? []).includes(item.monsterName)),
     /** 当前类型可选的对应怪物名称候选 */
     monsterNameOptions = Object.entries(nameMonsterMap)
       .filter(([, record]) => record.type === monsterType)
@@ -161,7 +161,7 @@ const
         <div className={styles.tagRow}>
           <span className={styles.rowPrefix}>{COUNT_CARD_NOT_IN_WORLD_PREFIX}</span>
           <div className={styles.tagList}>
-            {renderInWorldTags(data.inWorldNames)}
+            {renderInWorldTags(data.inWorldNames ?? [])}
           </div>
         </div>
       </Card>

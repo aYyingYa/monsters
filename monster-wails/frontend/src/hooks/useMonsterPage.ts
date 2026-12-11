@@ -142,7 +142,7 @@ const useMonsterPage = (): UseMonsterPageResult => {
     },
     /** 保存可点菜行字样与指定类型的可点菜配置（保留其他类型的可点菜项） */
     handleSaveDishConfig = async (rowTitle: string, monsterType: MonsterType, items: DishItem[]): Promise<void> => {
-      const otherItems = monsterHistory.dishItems.filter((item) => item.type !== monsterType);
+      const otherItems = (monsterHistory.dishItems ?? []).filter((item) => item.type !== monsterType);
       await monsterHistory.saveDishConfig(rowTitle, [...otherItems, ...items]);
     },
     handleStartTimer = async (): Promise<void> => {

@@ -52,7 +52,7 @@ const HIGHLIGHT_REFRESH_INTERVAL = 60_000,
      * 从 Go 侧刷新账号视图列表
      */
     refresh = useCallback(async (): Promise<void> => {
-      setAccounts(await listAccounts());
+      setAccounts((await listAccounts()) ?? []);
     }, []),
     /**
      * 新增账号记录
@@ -84,7 +84,7 @@ const HIGHLIGHT_REFRESH_INTERVAL = 60_000,
   useEffect(() => {
     let isCancelled = false;
     (async (): Promise<void> => {
-      const views = await listAccounts();
+      const views = (await listAccounts()) ?? [];
       if (!isCancelled) {
         setAccounts(views);
         setLoading(false);
@@ -100,7 +100,7 @@ const HIGHLIGHT_REFRESH_INTERVAL = 60_000,
       listAccounts()
         .then((views) => {
           if (!isCancelled) {
-            setAccounts(views);
+            setAccounts(views ?? []);
           }
         })
         .catch((): void => {

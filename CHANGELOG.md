@@ -2,6 +2,12 @@
 
 本文件记录 Monster 怪物计数器桌面版的版本变更历史，版本号遵循语义化版本规范（`feat` 升 minor、`fix` 升 patch）。
 
+## [1.3.8] - 2026-12-12
+
+### 修复
+- 修复全新设备（无 `history.json`）启动黑屏：内置 `default_history.json` 未包含 `dishItems`，直接返回时 Go `nil` 切片被序列化为 `null`，导致统计卡片执行 `dishItems.filter` 抛错、React 整树卸载。现 `loadDefaultHistory` 统一经 `MergeHistoryState` 归一化，保证所有切片/映射序列化为 `[]`/`{}`。
+- 前端历史记录、统计卡片、名称选项、可点菜配置与账号列表统一增加 `null` 集合兜底归一化；补充 Go 空目录序列化与前端 `null` 切片启动回归测试。
+
 ## [1.3.7] - 2026-12-12
 
 ### 优化

@@ -138,6 +138,17 @@ describe("MonsterCountSummary", () => {
     expect(screen.getByText("太子").closest(".ant-tag")).toHaveClass("ant-tag-outlined", "ant-tag-cyan");
   });
 
+  it("截图可点菜剔除本世界已无的对应怪物，全部剔除后不渲染该卡片可点菜行", () => {
+    setViewportWidth(PC_WIDTH);
+    renderSummary(buildSummary({ inWorldNames: ["雷火太子"] }));
+    const screenshotRows = document.querySelectorAll("[data-screenshot-only]");
+    expect(screenshotRows.length).toBe(SINGLE_COUNT);
+    expect(screenshotRows[FIRST_CARD_INDEX].textContent).toContain("今日菜单：史莱姆");
+    expect(screen.queryByText("太子")).not.toBeInTheDocument();
+    expect(screen.getByText("雷火太子").closest(".ant-tag")).toHaveClass("ant-tag-outlined", "ant-tag-orange");
+    expect(screen.getByText("史莱姆").closest(".ant-tag")).toHaveClass("ant-tag-outlined", "ant-tag-cyan");
+  });
+
   it("右键卡片打开可点菜配置弹窗", async () => {
     setViewportWidth(PC_WIDTH);
     renderSummary(buildSummary());

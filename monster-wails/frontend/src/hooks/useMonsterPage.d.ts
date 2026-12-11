@@ -20,6 +20,8 @@ export interface UseMonsterPageResult {
   editModalOpen: boolean;
   elapsedMs: number;
   form: FormInstance<FormValues>;
+  /** 初始表单是否已恢复完成（完成前禁止推送快照到 Go 侧） */
+  formReady: boolean;
   formDefaults: ReturnType<typeof useMonsterHistory>["formDefaults"];
   mode: TimerMode;
   monsters: Monster[];

@@ -28,6 +28,7 @@ const HomePage: React.FC = () => {
     elapsedMs,
     form,
     formDefaults,
+    formReady,
     mode,
     monsters,
     nameMonsterMap,
@@ -61,8 +62,11 @@ const HomePage: React.FC = () => {
   watchedCount = Form.useWatch("count", form),
   watchedIsInCurrentWorld = Form.useWatch("isInCurrentWorld", form);
 
-  // 表单字段变化时同步快照到 Go 侧（浮窗展示与全局快捷键的数据源）
+  // 表单字段变化时同步快照到 Go 侧（浮窗展示与全局快捷键的数据源；须待初始快照恢复完成后再推送，避免空表单覆盖持久化快照）
   useEffect(() => {
+    if (!formReady) {
+      return;
+    }
     const snapshot: FormValues = {
       count: watchedCount ?? "",
       isInCurrentWorld: watchedIsInCurrentWorld ?? false,
@@ -72,7 +76,7 @@ const HomePage: React.FC = () => {
     setTimerFormSnapshot(snapshot).catch((): void => {
       // 快照同步失败不阻塞表单交互
     });
-  }, [watchedType, watchedName, watchedCount, watchedIsInCurrentWorld]);
+  }, [formReady, watchedType, watchedName, watchedCount, watchedIsInCurrentWorld]);
   // #endregion
 
   // #region 渲染

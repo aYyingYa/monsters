@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ensureDate,
   getGameDate,
@@ -7,6 +7,7 @@ import {
 } from "../services/wailsBridge";
 import { DATA_SYNC_INTERVAL, ZERO } from "../configs";
 import type { Monster } from "../types/App";
+import useGameDateRollover from "./useGameDateRollover";
 
 // #region 类型定义
 /**
@@ -92,13 +93,18 @@ const
     const
       [activeDate, setActiveDate] = useState(""),
       [monsterMap, setMonsterMap] = useState<Map<string, Monster[]>>(new Map()),
+      /** 最近一次已知的游戏今日日期 */
+      todayRef = useRef(""),
+      /** 是否跟随今日（手动选择历史日期时锁定，选回今日时恢复跟随） */
+      followingTodayRef = useRef(true),
       availableDates = [...monsterMap.keys()].sort(),
       monsters = monsterMap.get(activeDate) ?? [],
       /**
-       * 切换日期文件（缓存未命中时从 Go 侧加载）
+       * 切换日期文件（缓存未命中时从 Go 侧加载；手动选历史日期时锁定不自动跨天跳转）
        * @param date 目标日期
        */
       selectDate = async (date: string): Promise<void> => {
+        followingTodayRef.current = date === todayRef.current;
         setActiveDate(date);
         if (monsterMap.has(date)) {
           return;
@@ -168,7 +174,28 @@ const
           next.set(date, latest);
           return next;
         });
+      }, []),
+      /**
+       * 检查游戏日期是否跨天（凌晨 4 点换日）：补建新日期；处于跟随今日模式时自动切换到新日期
+       */
+      checkGameDateRollover = useCallback(async (): Promise<void> => {
+        const today = await getGameDate();
+        if (today === "" || today === todayRef.current) {
+          return;
+        }
+        todayRef.current = today;
+        await ensureDate(today);
+        await loadMonsters(today).then((todayMonsters) => {
+          setMonsterMap((prev) => new Map(prev).set(today, todayMonsters));
+        });
+        if (followingTodayRef.current) {
+          setActiveDate(today);
+        }
       }, []);
+    // #endregion
+
+    // #region 跨天与窗口聚焦检查（通宵挂机到 4 点自动翻篇，手动锁定历史日期时不打断）
+    useGameDateRollover(checkGameDateRollover);
     // #endregion
 
     // #region 周期同步当前日期记录（全局快捷键落库后自动刷新表格与统计）
@@ -199,6 +226,7 @@ const
             dates.map(async (date): Promise<[string, Monster[]]> => [date, await loadMonsters(date)])
           );
         if (!isCancelled) {
+          todayRef.current = today;
           setMonsterMap(new Map(entries));
           setActiveDate(today);
         }

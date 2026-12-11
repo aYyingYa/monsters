@@ -38,6 +38,7 @@ const useMonsterPage = (): UseMonsterPageResult => {
     monsterStorage = useMonsterStorage(),
     monsterTimer = useMonsterTimer(),
     monsterHistory = useMonsterHistory(),
+    formReady = useInitialFormSnapshot(form, monsterHistory.historyLoading),
     { activeDate, refreshMonsters, removeMonsterLocal } = monsterStorage,
     { refreshHistory } = monsterHistory,
     [editMonster, setEditMonster] = useState<Monster | null>(null),
@@ -192,10 +193,6 @@ const useMonsterPage = (): UseMonsterPageResult => {
     };
   // #endregion
 
-  // #region 初始化表单：优先恢复上次持久化快照（切路由/重启不丢失），无快照时按级联默认值回填
-  useInitialFormSnapshot(form, monsterHistory.historyLoading);
-  // #endregion
-
   // #region 同步当前选中日期到 Go 侧（快捷键结束记录落库日期与界面一致）
   useEffect(() => {
     if (activeDate !== "") {
@@ -252,6 +249,7 @@ const useMonsterPage = (): UseMonsterPageResult => {
     elapsedMs: monsterTimer.elapsedMs,
     form,
     formDefaults: monsterHistory.formDefaults,
+    formReady,
     mode: monsterTimer.mode,
     monsters: monsterStorage.monsters,
     nameMonsterMap: monsterHistory.nameMonsterMap,

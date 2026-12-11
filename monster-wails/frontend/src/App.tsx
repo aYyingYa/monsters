@@ -11,13 +11,25 @@ import UpdateModal from "./components/UpdateModal";
 import type { WindowModeInfo } from "./types/settings";
 import { getWindowMode, onCloseRequested } from "./services/wailsBridge";
 
-// #region 应用主组件
+// #region 路由容器工具
 
 /**
- * 应用主组件：按进程角色渲染浮窗或主界面（hash 路由 + 底部导航布局）
- * @returns 应用根组件
+ * 计算锄地页保活容器类名（非锄地路由仅隐藏不卸载，保留表单、表格分页与计时状态）
+ * @param path 当前路由路径
+ * @returns 容器类名
  */
-const App: React.FC = () => {
+const
+  resolveHomePaneClassName = (path: string): string => {
+    if (path === HOME_PATH) {
+      return styles.pagePane;
+    }
+    return `${styles.pagePane} ${styles.pageHidden}`;
+  },
+  /**
+   * 应用主组件：按进程角色渲染浮窗或主界面（hash 路由 + 底部导航布局；锄地页保活隐藏不卸载）
+   * @returns 应用根组件
+   */
+  App: React.FC = () => {
   // #region 路由解析、窗口模式与默认重定向
   const
     rawPath = useHashPath(),
@@ -75,7 +87,9 @@ const App: React.FC = () => {
   return (
     <div className={styles.layout}>
       <main className={styles.content}>
-        {path === HOME_PATH && <HomePage />}
+        <div className={resolveHomePaneClassName(path)}>
+          <HomePage />
+        </div>
         {path === GUAJIDI_PATH && <GuajidiPage />}
         {path === SETTINGS_PATH && <SettingsPage />}
       </main>

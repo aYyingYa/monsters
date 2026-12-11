@@ -97,6 +97,9 @@ interface WailsAppBindings {
   CheckForUpdate: (manual: boolean) => Promise<UpdateInfo>;
   IgnoreUpdateVersion: (version: string) => Promise<void>;
   DownloadAndApplyUpdate: () => Promise<void>;
+  // 调试日志
+  ReportFrontendLog: (level: string, message: string) => Promise<void>;
+  GetDebugLogPath: () => Promise<string>;
 }
 
 declare global {

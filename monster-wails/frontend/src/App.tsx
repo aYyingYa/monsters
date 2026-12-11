@@ -10,15 +10,18 @@ import styles from "./App.module.less";
 import UpdateModal from "./components/UpdateModal";
 import type { WindowModeInfo } from "./types/settings";
 import { getWindowMode, onCloseRequested } from "./services/wailsBridge";
+import { reportDebugLog } from "./utils/debugLogger";
 
 // #region 路由容器工具
 
-/**
- * 计算锄地页保活容器类名（非锄地路由仅隐藏不卸载，保留表单、表格分页与计时状态）
- * @param path 当前路由路径
- * @returns 容器类名
- */
 const
+  /** 窗口模式读取超时时间（毫秒）：超时后按主窗口模式继续渲染，避免桥接卡死导致永久黑屏 */
+  WINDOW_MODE_TIMEOUT_MS = 3000,
+  /**
+   * 计算锄地页保活容器类名（非锄地路由仅隐藏不卸载，保留表单、表格分页与计时状态）
+   * @param path 当前路由路径
+   * @returns 容器类名
+   */
   resolveHomePaneClassName = (path: string): string => {
     if (path === HOME_PATH) {
       return styles.pagePane;
@@ -58,13 +61,32 @@ const
     }
   }, [path, rawPath]);
 
-  // 启动时读取窗口模式，确定渲染形态（浮窗或主界面）
+  // 启动时读取窗口模式，确定渲染形态（浮窗或主界面；3 秒未返回则兜底进入主界面并记录日志）
   useEffect(() => {
+    let settled = false;
+    reportDebugLog("BOOT", "App 已挂载，开始调用 GetWindowMode");
+    const timeoutId = window.setTimeout(() => {
+      if (!settled) {
+        reportDebugLog("WARN", `GetWindowMode ${WINDOW_MODE_TIMEOUT_MS}ms 未返回，兜底按主窗口渲染`);
+        setWindowMode({ floating: false, version: "" });
+      }
+    }, WINDOW_MODE_TIMEOUT_MS);
     getWindowMode()
-      .then(setWindowMode)
-      .catch(() => {
+      .then((mode) => {
+        settled = true;
+        window.clearTimeout(timeoutId);
+        reportDebugLog("BOOT", `GetWindowMode 返回: floating=${mode.floating}, version=${mode.version}`);
+        setWindowMode(mode);
+      })
+      .catch((error: unknown) => {
+        settled = true;
+        window.clearTimeout(timeoutId);
+        reportDebugLog("ERROR", `GetWindowMode 失败: ${String(error)}`);
         setWindowMode({ floating: false, version: "" });
       });
+    return (): void => {
+      window.clearTimeout(timeoutId);
+    };
   }, []);
 
   // 浮窗子进程为全透明纯文字形态，主界面保持默认深色背景

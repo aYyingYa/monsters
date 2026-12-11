@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import type { FormValues } from "../types/App";
 import { DEFAULT_MONSTER_TYPE } from "../configs";
 import { cascadeOnTypeChange, getFormSnapshot } from "../services/wailsBridge";
+import { reportDebugLog } from "../utils/debugLogger";
 
 // #region 首页表单初始化 Hook
 
@@ -70,7 +71,9 @@ const
     form: FormInstance<FormValues>,
     isCancelled: () => boolean
   ): Promise<boolean> => {
+    reportDebugLog("BOOT", "useInitialFormSnapshot 开始读取 GetFormSnapshot");
     const snapshot = await readSnapshotSafe();
+    reportDebugLog("BOOT", `GetFormSnapshot 返回: hasName=${snapshot !== null && snapshot.name !== ""}`);
     if (isCancelled()) {
       return false;
     }

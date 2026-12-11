@@ -5,6 +5,7 @@ import (
 	"embed"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
@@ -31,7 +32,7 @@ var assets embed.FS
 
 const (
 	// appVersion 应用版本号（语义化版本：feat 升 minor、fix 升 patch）
-	appVersion = "1.3.5"
+	appVersion = "1.3.6"
 	// windowTitle 窗口标题（含版本号，便于问题反馈时定位版本）
 	windowTitle = "Monster 怪物计数器 v" + appVersion
 	// floatingWindowTitle 浮窗进程窗口标题
@@ -118,6 +119,16 @@ func main() {
 		instanceID = floatingInstanceID
 	}
 
+	// 看门狗：若 5 秒内未触发 OnDomReady，记录窗口状态与可能原因（资源加载失败/WebView2 异常）
+	domReady := make(chan struct{})
+	go func() {
+		select {
+		case <-domReady:
+		case <-time.After(5 * time.Second):
+			logStartup("watchdog: 5s 内未触发 OnDomReady，主窗口状态=%s", windowutil.DescribeMainWindow())
+		}
+	}()
+
 	err := wails.Run(&options.App{
 		Title:            windowConfig.Title,
 		Width:            windowConfig.Width,
@@ -128,6 +139,7 @@ func main() {
 		AssetServer:      &assetserver.Options{Assets: assets},
 		OnStartup:        app.startup,
 		OnDomReady: func(ctx context.Context) {
+			close(domReady)
 			logStartup("frontend dom ready (floating=%v)", floatingOnly)
 			if !floatingOnly {
 				runtime.WindowCenter(ctx)

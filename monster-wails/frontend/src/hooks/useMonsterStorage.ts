@@ -8,6 +8,7 @@ import {
 import { DATA_SYNC_INTERVAL, ZERO } from "../configs";
 import type { Monster } from "../types/App";
 import useGameDateRollover from "./useGameDateRollover";
+import { reportDebugLog } from "../utils/debugLogger";
 
 // #region 类型定义
 /**
@@ -219,6 +220,7 @@ const
     // #region 初始化：确保今日日期存在并加载全部日期文件
     useEffect(() => {
       let isCancelled = false;
+      reportDebugLog("BOOT", "useMonsterStorage 开始加载日期与记录");
       (async (): Promise<void> => {
         const
           { dates, today } = await loadInitialDates(),
@@ -229,9 +231,10 @@ const
           todayRef.current = today;
           setMonsterMap(new Map(entries));
           setActiveDate(today);
+          reportDebugLog("BOOT", `useMonsterStorage 初始化完成: today=${today}, dates=${dates.length}`);
         }
-      })().catch(() => {
-        // 初始化失败时保持空状态，避免页面崩溃
+      })().catch((error: unknown) => {
+        reportDebugLog("ERROR", `useMonsterStorage 初始化失败: ${String(error)}`);
       });
       return (): void => {
         isCancelled = true;

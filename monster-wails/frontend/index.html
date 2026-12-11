@@ -5,6 +5,37 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Monster 怪物计数器</title>
+    <script>
+      // 模块加载前的早期错误捕获：写入 window.earlyDebugLogs，待 Wails 桥接就绪后补发到 monster-debug.log
+      (function () {
+        var buffer = (window.earlyDebugLogs = window.earlyDebugLogs || []);
+        function push(level, message) {
+          if (buffer.length < 100) {
+            buffer.push({ level: level, message: String(message).slice(0, 3000) });
+          }
+        }
+        window.addEventListener("error", function (event) {
+          if (event.target && event.target !== window) {
+            var tag = event.target.tagName || "RESOURCE";
+            var url = event.target.src || event.target.href || "";
+            push("resource-error", tag + " 加载失败: " + url);
+            return;
+          }
+          var where = (event.filename || "") + ":" + (event.lineno || 0) + ":" + (event.colno || 0);
+          push("window.error", (event.message || "未知脚本错误") + " @ " + where);
+        }, true);
+        window.addEventListener("unhandledrejection", function (event) {
+          var reason = event.reason;
+          push("early-unhandledrejection", (reason && (reason.stack || reason.message)) || String(reason));
+        });
+        window.addEventListener("DOMContentLoaded", function () {
+          push("BOOT", "DOMContentLoaded 触发");
+        });
+        window.addEventListener("load", function () {
+          push("BOOT", "window.load 触发");
+        });
+      })();
+    </script>
     <style>
       /* 启动与刷新加载动画：React 挂载前展示，挂载后自动替换，避免白屏闪烁 */
       html,

@@ -2,14 +2,15 @@ import { renderHook } from "@testing-library/react";
 import { toBlob } from "html-to-image";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import useScreenshot from "./useScreenshot";
+import { SCREENSHOT_PIXEL_RATIO } from "../configs";
 import { copyImage } from "../services/wailsBridge";
 
 // #region 类型定义与依赖替身
-
 /** 截图检查状态 */
 interface InspectionState {
   clonedDisplay: string;
   passedHeight: number;
+  passedPixelRatio: number;
   realInlineDisplay: string;
 }
 
@@ -34,9 +35,7 @@ vi.mock("../services/wailsBridge", () => ({
   copyImage: vi.fn(),
 }));
 
-/**
- * 模拟浏览器原生 CSSStyleDeclaration 的品牌校验行为
- */
+/** 模拟浏览器原生 CSSStyleDeclaration 的品牌校验行为 */
 class BrandCheckedStyle {
   /** 模拟浏览器原生对象内部槽位（Proxy 不在集合内，读取原生 getter 时抛 Illegal invocation） */
   private static readonly slots = new WeakSet<object>();
@@ -143,6 +142,7 @@ const
     });
     vi.mocked(toBlob).mockImplementation((_node, blobOptions) => {
       state.passedHeight = blobOptions?.height ?? INVALID_HEIGHT;
+      state.passedPixelRatio = blobOptions?.pixelRatio ?? INVALID_HEIGHT;
       state.realInlineDisplay = target.screenshotOnly.style.display;
       state.clonedDisplay = readClonedDisplay(window.getComputedStyle(target.screenshotOnly));
       return Promise.resolve(new Blob(["fake-png"], { type: "image/png" }));
@@ -164,7 +164,7 @@ describe("useScreenshot", () => {
     const
       built = buildTarget(),
       { result } = renderHook(() => useScreenshot()),
-      state: InspectionState = { clonedDisplay: EMPTY_DISPLAY, passedHeight: INVALID_HEIGHT, realInlineDisplay: EMPTY_DISPLAY };
+      state: InspectionState = { clonedDisplay: EMPTY_DISPLAY, passedHeight: INVALID_HEIGHT, passedPixelRatio: INVALID_HEIGHT, realInlineDisplay: EMPTY_DISPLAY };
 
     await runCapture({
       brandStyle: new BrandCheckedStyle(EMPTY_DISPLAY, DISPLAY_NONE) as unknown as CSSStyleDeclaration,
@@ -174,6 +174,7 @@ describe("useScreenshot", () => {
     });
 
     expect(state.passedHeight).toBe(EXPANDED_HEIGHT);
+    expect(state.passedPixelRatio).toBe(SCREENSHOT_PIXEL_RATIO);
     expect(state.realInlineDisplay).toBe(DISPLAY_NONE);
     expect(state.clonedDisplay).toBe(DISPLAY_BLOCK);
     expect(window.getComputedStyle(built.screenshotOnly).getPropertyValue("display")).toBe(DISPLAY_NONE);
@@ -184,7 +185,7 @@ describe("useScreenshot", () => {
     const
       built = buildTarget(),
       { result } = renderHook(() => useScreenshot()),
-      state: InspectionState = { clonedDisplay: EMPTY_DISPLAY, passedHeight: INVALID_HEIGHT, realInlineDisplay: EMPTY_DISPLAY };
+      state: InspectionState = { clonedDisplay: EMPTY_DISPLAY, passedHeight: INVALID_HEIGHT, passedPixelRatio: INVALID_HEIGHT, realInlineDisplay: EMPTY_DISPLAY };
 
     await runCapture({
       brandStyle: new BrandCheckedStyle(SAMPLE_CSS_TEXT, DISPLAY_NONE) as unknown as CSSStyleDeclaration,

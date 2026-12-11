@@ -176,8 +176,8 @@ export const
   SCREENSHOT_BUTTON_TITLE = "点击截图",
   /** 截图图片 MIME 类型 */
   SCREENSHOT_MIME_TYPE = "image/png",
-  /** 截图像素比 */
-  SCREENSHOT_PIXEL_RATIO = 2,
+  /** 截图像素比（输出 PNG 宽高为卡片 CSS 尺寸的 4 倍，整体放大一倍且保持矢量光栅化清晰） */
+  SCREENSHOT_PIXEL_RATIO = 4,
   /** 删除成功提示 */
   DELETE_SUCCESS_MESSAGE = "删除成功",
   /** 修改成功提示 */

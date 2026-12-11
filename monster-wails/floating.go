@@ -3,8 +3,11 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
@@ -12,6 +15,7 @@ import (
 	"monster-wails/internal/domain"
 	"monster-wails/internal/floating"
 	"monster-wails/internal/types"
+	"monster-wails/internal/windowutil"
 )
 
 // #region 浮窗进程常量
@@ -19,6 +23,8 @@ import (
 const (
 	// floatingArg 浮窗子进程启动参数
 	floatingArg = "--floating"
+	// floatingParentPidArg 浮窗子进程父进程 PID 参数前缀
+	floatingParentPidArg = "--parent-pid="
 	// heartbeatInterval 主进程心跳写入间隔
 	heartbeatInterval = 2 * time.Second
 	// floatingWatchInterval 浮窗进程监听主进程心跳与设置变更的间隔
@@ -46,6 +52,19 @@ func isFloatingProcess() bool {
 	return false
 }
 
+// parentProcessID 从启动参数解析父进程 PID（未携带或非法时返回 0，回退纯心跳超时检测）
+func parentProcessID(args []string) int {
+	for _, arg := range args {
+		if strings.HasPrefix(arg, floatingParentPidArg) {
+			pid, err := strconv.Atoi(strings.TrimPrefix(arg, floatingParentPidArg))
+			if err == nil && pid > 0 {
+				return pid
+			}
+		}
+	}
+	return 0
+}
+
 // startMainServices 主进程启动：写入初始计时快照与心跳，并按设置恢复浮窗
 func (a *App) startMainServices() {
 	a.persistTimerState()
@@ -71,7 +90,7 @@ func (a *App) startFloatingWindow() error {
 	if err != nil {
 		return errFloatingUnavailable
 	}
-	cmd := exec.Command(executable, floatingArg)
+	cmd := exec.Command(executable, floatingArg, fmt.Sprintf("%s%d", floatingParentPidArg, os.Getpid()))
 	if err := cmd.Start(); err != nil {
 		logStartup("startFloatingWindow err: %v", err)
 		return err
@@ -194,15 +213,22 @@ func (a *App) startFloatingServices(ctx context.Context) {
 	go a.watchMainProcess(ctx, settings.FloatingResetAt, appliedClickThrough)
 }
 
-// watchMainProcess 监听主进程心跳与浮窗设置变更（重置位置 / 鼠标穿透）
+// watchMainProcess 监听主进程存活、心跳与浮窗设置变更（重置位置 / 鼠标穿透）
 func (a *App) watchMainProcess(ctx context.Context, lastResetAt int64, lastClickThrough bool) {
 	ticker := time.NewTicker(floatingWatchInterval)
 	defer ticker.Stop()
+	parentPID := parentProcessID(os.Args[1:])
 	for {
 		select {
 		case <-a.stopSync:
 			return
 		case <-ticker.C:
+			// 主进程被任务管理器强杀时，0.5s 内直接退出浮窗，避免空等心跳超时残留报错
+			if parentPID > 0 && !windowutil.IsProcessAlive(parentPID) {
+				logStartup("watchMainProcess: parent pid=%d exited, quitting floating window", parentPID)
+				runtime.Quit(ctx)
+				return
+			}
 			runtimeState, err := a.store.LoadTimerState()
 			if err != nil || runtimeState == nil || time.Now().UnixMilli()-runtimeState.HeartbeatAt > heartbeatTimeoutMs {
 				runtime.Quit(ctx)

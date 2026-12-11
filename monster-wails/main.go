@@ -32,7 +32,7 @@ var assets embed.FS
 
 const (
 	// appVersion 应用版本号（语义化版本：feat 升 minor、fix 升 patch）
-	appVersion = "1.3.8"
+	appVersion = "1.3.9"
 	// windowTitle 窗口标题（含版本号，便于问题反馈时定位版本）
 	windowTitle = "Monster 怪物计数器 v" + appVersion
 	// floatingWindowTitle 浮窗进程窗口标题
@@ -79,6 +79,23 @@ func windowOptionsFor(floatingOnly bool) windowOptions {
 		}
 	}
 	return windowOptions{Title: windowTitle, Width: windowWidth, Height: windowHeight}
+}
+
+// buildWindowsMessages 构建中文 WebView2 系统提示（覆盖 Wails 默认英文弹窗文案）
+func buildWindowsMessages() *windows.Messages {
+	messages := windows.DefaultMessages()
+	messages.InstallationRequired = "未检测到 Microsoft Edge WebView2 运行时，点击「确定」下载安装（请稍候）。"
+	messages.UpdateRequired = "WebView2 运行时需要更新，点击「确定」下载更新。"
+	messages.MissingRequirements = "系统缺少 WebView2 运行环境"
+	messages.Webview2NotInstalled = "未安装 WebView2 运行时"
+	messages.Error = "错误"
+	messages.FailedToInstall = "WebView2 运行时安装失败，请重启应用重试。"
+	messages.DownloadPage = "Monster 界面需要 Microsoft Edge WebView2 运行时，点击「确定」打开下载页。最低版本要求："
+	messages.PressOKToInstall = "点击「确定」开始安装。"
+	messages.ContactAdmin = "请联系系统管理员安装 WebView2 运行时。"
+	messages.InvalidFixedWebview2 = "指定的 WebView2 运行时无效，最低要求版本："
+	messages.WebView2ProcessCrash = "WebView2 组件已退出，程序即将关闭。若未正常关闭，请重新打开 Monster。"
+	return messages
 }
 
 // resolveWebviewDataPath 按进程角色返回独立的 WebView2 用户数据目录（防止 Windows 下多进程共用默认目录卡死）
@@ -179,6 +196,7 @@ func main() {
 			OnSecondInstanceLaunch: func(_ options.SecondInstanceData) { app.focusMainWindow() },
 		},
 		Windows: &windows.Options{
+			Messages:                          buildWindowsMessages(),
 			WebviewIsTransparent:              floatingOnly,
 			WindowIsTranslucent:               floatingOnly,
 			BackdropType:                      windows.None,

@@ -84,7 +84,31 @@ func TestFetchLatestReleaseEmpty(t *testing.T) {
 	withAPIBase(t, server.URL)
 
 	if _, err := FetchLatestRelease(context.Background(), server.Client(), DefaultOwner, DefaultRepo); err == nil {
-		t.Error("404 时应返回尚未发布版本的错误")
+		t.Error("latest 与列表均为 404 时应返回尚未发布版本的错误")
+	}
+}
+
+func TestFetchLatestReleaseFallback(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Path == "/repos/"+DefaultOwner+"/"+DefaultRepo+"/releases/latest" {
+			_, _ = fmt.Fprint(w, `null`)
+			return
+		}
+		_, _ = fmt.Fprint(w, `[
+			{"tag_name":"v1.3.1-beta.1","prerelease":true},
+			{"tag_name":"v1.3.0","prerelease":false,"body":"正式版"}
+		]`)
+	}))
+	defer server.Close()
+	withAPIBase(t, server.URL)
+
+	rel, err := FetchLatestRelease(context.Background(), server.Client(), DefaultOwner, DefaultRepo)
+	if err != nil {
+		t.Fatalf("回退查询失败: %v", err)
+	}
+	if rel.TagName != "v1.3.0" {
+		t.Errorf("应跳过预发布版选中 v1.3.0，得到 %q", rel.TagName)
 	}
 }
 

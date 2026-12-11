@@ -14,6 +14,7 @@ import {
 import { Alert, Button, Modal, Progress, Space, Typography } from "antd";
 import React, { useCallback, useEffect, useState } from "react";
 import type { UpdateInfo } from "../../types/App";
+import MarkdownNotes from "../MarkdownNotes";
 import {
   downloadAndApplyUpdate,
   ignoreUpdateVersion,
@@ -184,7 +185,9 @@ const
           当前版本：v{info.currentVersion} → 最新版本：{info.latestVersion}
           {publishedDate && `（${UPDATE_PUBLISHED_PREFIX}${publishedDate}）`}
         </Typography.Paragraph>
-        <pre className={styles.notes}>{info.releaseNotes || UPDATE_EMPTY_NOTES_TEXT}</pre>
+        <div className={styles.notes}>
+          <MarkdownNotes content={info.releaseNotes} emptyText={UPDATE_EMPTY_NOTES_TEXT} />
+        </div>
         {submitting && (
           <div className={styles.progressWrap}>
             <Progress percent={progress ?? INITIAL_PROGRESS} size="small" status="active" />

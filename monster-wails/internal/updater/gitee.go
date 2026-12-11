@@ -22,6 +22,8 @@ const (
 	ChecksumsAssetName = "checksums.txt"
 	// httpTimeout 更新接口请求超时时间
 	httpTimeout = 8 * time.Second
+	// downloadTimeout 更新包下载总超时时间（覆盖响应体读取全程，避免慢速网络中断）
+	downloadTimeout = 5 * time.Minute
 	// maxResponseBytes 接口响应最大读取字节数（1MB）
 	maxResponseBytes = 1 << 20
 )
@@ -60,9 +62,14 @@ type UpdateInfo struct {
 	CanAutoApply   bool   `json:"canAutoApply"`
 }
 
-// NewHTTPClient 创建带超时的更新检查 HTTP 客户端
+// NewHTTPClient 创建更新检查 HTTP 客户端（短超时，快速失败）
 func NewHTTPClient() *http.Client {
 	return &http.Client{Timeout: httpTimeout}
+}
+
+// NewDownloadHTTPClient 创建更新包下载 HTTP 客户端（长超时，避免慢速网络下载大文件被中断）
+func NewDownloadHTTPClient() *http.Client {
+	return &http.Client{Timeout: downloadTimeout}
 }
 
 // AssetNameForPlatform 返回指定平台对应的 Release 更新包文件名
@@ -79,34 +86,58 @@ func AssetNameForPlatform(goos, goarch string) string {
 	}
 }
 
-// FetchLatestRelease 获取 Gitee 仓库最新 Release（公开仓库无需 Token）
-func FetchLatestRelease(ctx context.Context, client *http.Client, owner, repo string) (*release, error) {
-	endpoint := fmt.Sprintf("%s/repos/%s/%s/releases/latest", strings.TrimRight(apiBaseURL, "/"), url.PathEscape(owner), url.PathEscape(repo))
+// doGetJSON 发起带 UA 的 GET 请求并将响应体解析为 JSON
+func doGetJSON(ctx context.Context, client *http.Client, endpoint string, out any) (int, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
-		return nil, fmt.Errorf("构造更新请求失败: %w", err)
+		return 0, fmt.Errorf("构造更新请求失败: %w", err)
 	}
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("User-Agent", "monster-wails-updater")
 	resp, err := client.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("连接更新服务器失败: %w", err)
+		return 0, fmt.Errorf("连接更新服务器失败: %w", err)
 	}
 	defer func() { _ = resp.Body.Close() }()
-	if resp.StatusCode == http.StatusNotFound {
-		return nil, fmt.Errorf("远端仓库尚未发布任何版本")
-	}
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("更新服务器返回异常状态码: %d", resp.StatusCode)
+		return resp.StatusCode, nil
 	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, maxResponseBytes)).Decode(out); err != nil {
+		return resp.StatusCode, fmt.Errorf("解析更新信息失败: %w", err)
+	}
+	return resp.StatusCode, nil
+}
+
+// FetchLatestRelease 获取 Gitee 仓库最新 Release（优先 latest 接口，为空或 404 时回退列表接口取首个正式版）
+func FetchLatestRelease(ctx context.Context, client *http.Client, owner, repo string) (*release, error) {
+	base := fmt.Sprintf("%s/repos/%s/%s", strings.TrimRight(apiBaseURL, "/"), url.PathEscape(owner), url.PathEscape(repo))
 	var rel release
-	if err := json.NewDecoder(io.LimitReader(resp.Body, maxResponseBytes)).Decode(&rel); err != nil {
-		return nil, fmt.Errorf("解析更新信息失败: %w", err)
+	status, err := doGetJSON(ctx, client, base+"/releases/latest", &rel)
+	if err != nil {
+		return nil, err
 	}
-	if strings.TrimSpace(rel.TagName) == "" {
-		return nil, fmt.Errorf("更新信息缺少版本标签")
+	if status == http.StatusOK && strings.TrimSpace(rel.TagName) != "" {
+		return &rel, nil
 	}
-	return &rel, nil
+	if status != http.StatusOK && status != http.StatusNotFound {
+		return nil, fmt.Errorf("更新服务器返回异常状态码: %d", status)
+	}
+
+	var list []release
+	status, err = doGetJSON(ctx, client, base+"/releases?direction=desc&per_page=5&page=1", &list)
+	if err != nil {
+		return nil, err
+	}
+	if status != http.StatusOK {
+		return nil, fmt.Errorf("更新服务器返回异常状态码: %d", status)
+	}
+	for index := range list {
+		item := &list[index]
+		if !item.Prerelease && strings.TrimSpace(item.TagName) != "" {
+			return item, nil
+		}
+	}
+	return nil, fmt.Errorf("远端仓库尚未发布任何正式版本")
 }
 
 // Check 检查指定平台是否有新版本，并匹配对应更新包与校验文件下载地址

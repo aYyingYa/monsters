@@ -19,17 +19,25 @@ const (
 	processDetachFlags = 0x00000008 | 0x00000200
 	// windowsApplyScript Windows 替换重启批处理（等待主进程退出后覆盖 exe 并重启）
 	windowsApplyScript = `@echo off
-setlocal
+setlocal enabledelayedexpansion
 set "TARGET=%~1"
 set "SOURCE=%~2"
 set "APP_PID=%~3"
+set "RETRY=0"
 :wait_exit
 tasklist /FI "PID eq %APP_PID%" /NH | findstr /R /C:" %APP_PID% " >nul
 if not errorlevel 1 (
+  set /a RETRY+=1
+  if !RETRY! GEQ 60 goto copy_now
   timeout /t 1 /nobreak >nul
   goto wait_exit
 )
+:copy_now
 copy /Y "%SOURCE%" "%TARGET%" >nul
+if errorlevel 1 (
+  start "" "%TARGET%"
+  exit /b 1
+)
 start "" "%TARGET%"
 del "%~f0" >nul 2>&1
 `

@@ -22,6 +22,7 @@ import hashlib
 import json
 import os
 import re
+import subprocess
 import sys
 import urllib.error
 import urllib.parse
@@ -53,7 +54,7 @@ def read_token() -> str:
     return token
 
 
-def api_request(token: str, method: str, path: str, fields: dict | None = None, file_path: str | None = None):
+def api_request(token: str, method: str, path: str, fields: dict | None = None, file_path: str | None = None, use_json: bool = False):
     url = f"{API_BASE}{path}"
     headers = {"Accept": "application/json", "User-Agent": "monster-wails-release"}
     body = None
@@ -72,6 +73,9 @@ def api_request(token: str, method: str, path: str, fields: dict | None = None, 
             chunks.append(handle.read())
         chunks.append(f"\r\n--{boundary}--\r\n".encode())
         body = b"".join(chunks)
+    elif fields is not None and use_json:
+        body = json.dumps({"access_token": token, **fields}).encode()
+        headers["Content-Type"] = "application/json;charset=UTF-8"
     elif fields is not None:
         payload = {"access_token": token, **fields}
         body = urllib.parse.urlencode(payload).encode()
@@ -137,10 +141,10 @@ def verify_artifacts() -> list[str]:
     return paths
 
 
-def sync_gitee_owner_constant(owner: str) -> None:
+def sync_gitee_owner_constant(owner: str) -> bool:
     gitee_go = os.path.join(SCRIPT_DIR, "internal", "updater", "gitee.go")
     if not os.path.exists(gitee_go):
-        return
+        return False
     with open(gitee_go, encoding="utf-8") as handle:
         source = handle.read()
     match = re.search(r'DefaultOwner\s*=\s*"([^"]+)"', source)
@@ -149,6 +153,8 @@ def sync_gitee_owner_constant(owner: str) -> None:
         updated = source[:match.start(1)] + owner + source[match.end(1):]
         with open(gitee_go, "w", encoding="utf-8") as handle:
             handle.write(updated)
+        return True
+    return False
 
 
 def main() -> None:
@@ -156,7 +162,6 @@ def main() -> None:
     with open(os.path.join(SCRIPT_DIR, "wails.json"), encoding="utf-8") as handle:
         version = json.load(handle)["info"]["productVersion"]
     tag = f"v{version}"
-    artifacts = verify_artifacts()
     notes = extract_changelog(version)
 
     user = must_ok(*api_request(token, "GET", "/user"), "获取 Gitee 用户信息")
@@ -164,20 +169,32 @@ def main() -> None:
     if not owner:
         sys.exit("错误：无法获取 Gitee 用户名")
 
+    # 先同步客户端内置的 Gitee 用户名；若发生变更必须重新构建，避免上传内置旧路径的安装包
+    if sync_gitee_owner_constant(owner):
+        print("==> DefaultOwner 已变更，正在重新执行 build.sh 构建最新产物...")
+        subprocess.run([os.path.join(SCRIPT_DIR, "build.sh")], check=True)
+    artifacts = verify_artifacts()
+
     status, repo = api_request(token, "GET", f"/repos/{owner}/{REPO_NAME}")
     if status == 404:
         print(f"==> 仓库 {owner}/{REPO_NAME} 不存在，正在创建公开仓库...")
         repo = must_ok(*api_request(token, "POST", "/user/repos", fields={
             "name": REPO_NAME,
             "description": "Monster 怪物计数器更新发布仓库",
-            "private": "false",
-            "auto_init": "true",
-        }), "创建公开仓库")
+            "private": False,
+            "auto_init": True,
+        }, use_json=True), "创建公开仓库")
     else:
         must_ok(status, repo, "查询仓库")
 
-    sync_gitee_owner_constant(owner)
     repo = repo or {}
+    if repo.get("private") is True:
+        print("==> 检测到仓库当前为私有，正在切换为公开仓库...")
+        must_ok(*api_request(token, "PATCH", f"/repos/{owner}/{REPO_NAME}", fields={
+            "name": REPO_NAME,
+            "private": False,
+        }, use_json=True), "切换公开仓库")
+
     target_branch = repo.get("default_branch") or "master"
     release_title = f"Monster v{version}"
 
@@ -213,6 +230,7 @@ def main() -> None:
 
     print(f"\n发版成功：{owner}/{REPO_NAME} {tag}")
     print(f"Release 地址：https://gitee.com/{owner}/{REPO_NAME}/releases/tag/{tag}")
+    print("提示：Gitee 新建公开仓库需通过平台安全审核后才允许匿名访问；若客户端提示「尚未发布版本」，请登录 Gitee 在「仓库 → 管理 → 仓库设置」中确认公开状态。")
 
 
 if __name__ == "__main__":

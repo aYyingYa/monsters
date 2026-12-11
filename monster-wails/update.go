@@ -34,8 +34,10 @@ var (
 	applyUpdatePackage = updater.ApplyAndRestart
 	// canAutoApplyUpdate 判断当前运行形态是否支持自动替换
 	canAutoApplyUpdate = updater.CanAutoApply
-	// newUpdateHTTPClient 构造更新请求 HTTP 客户端
+	// newUpdateHTTPClient 构造更新检查 HTTP 客户端
 	newUpdateHTTPClient = func() *http.Client { return updater.NewHTTPClient() }
+	// newUpdateDownloadHTTPClient 构造更新包下载 HTTP 客户端（独立长超时）
+	newUpdateDownloadHTTPClient = func() *http.Client { return updater.NewDownloadHTTPClient() }
 	// emitUpdateProgress 发送下载进度事件（提取为包级变量便于单测替换）
 	emitUpdateProgress = func(ctx context.Context, percent int) {
 		runtime.EventsEmit(ctx, eventUpdateProgress, percent)
@@ -117,7 +119,7 @@ func (a *App) DownloadAndApplyUpdate() error {
 	destDir := fmt.Sprintf("%s%cmonster-update-%s", strings.TrimRight(os.TempDir(), "\\/"), os.PathSeparator, pending.LatestVersion)
 	zipPath, err := downloadUpdatePackage(
 		context.Background(),
-		newUpdateHTTPClient(),
+		newUpdateDownloadHTTPClient(),
 		pending,
 		destDir,
 		func(percent int) {

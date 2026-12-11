@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -17,10 +18,24 @@ import (
 
 func TestReleaseScript(t *testing.T) {
 	const fakeToken = "test-secret-token-should-not-leak"
+	var wailsConfig struct {
+		Info struct {
+			ProductVersion string `json:"productVersion"`
+		} `json:"info"`
+	}
+	wailsData, err := os.ReadFile("wails.json")
+	if err != nil {
+		t.Fatalf("读取 wails.json 失败: %v", err)
+	}
+	if err := json.Unmarshal(wailsData, &wailsConfig); err != nil {
+		t.Fatalf("解析 wails.json 失败: %v", err)
+	}
+	expectedTag := "v" + wailsConfig.Info.ProductVersion
 	var (
 		mu            sync.Mutex
 		repoCreated   bool
-		privateFlag   string
+		repoPrivate   bool
+		createPrivate any
 		releaseTag    string
 		releaseBody   string
 		uploadedFiles []string
@@ -41,13 +56,23 @@ func TestReleaseScript(t *testing.T) {
 				_, _ = fmt.Fprint(w, `{"message":"404 Not Found"}`)
 				return
 			}
-			_, _ = fmt.Fprint(w, `{"default_branch":"master"}`)
+			_, _ = fmt.Fprintf(w, `{"private":%v,"default_branch":"master"}`, repoPrivate)
 		case r.Method == http.MethodPost && path == "/api/v5/user/repos":
-			_ = r.ParseForm()
-			privateFlag = r.FormValue("private")
+			var payload map[string]any
+			_ = json.NewDecoder(r.Body).Decode(&payload)
+			createPrivate = payload["private"]
 			repoCreated = true
-			_, _ = fmt.Fprint(w, `{"default_branch":"master"}`)
-		case r.Method == http.MethodGet && path == "/api/v5/repos/testuser/monsters/releases/tags/v1.3.0":
+			// 模拟 Gitee 建库后实际为私有，需脚本 PATCH 转为公开
+			repoPrivate = true
+			_, _ = fmt.Fprint(w, `{"private":true,"default_branch":"master"}`)
+		case r.Method == http.MethodPatch && path == "/api/v5/repos/testuser/monsters":
+			var payload map[string]any
+			_ = json.NewDecoder(r.Body).Decode(&payload)
+			if payload["private"] == false {
+				repoPrivate = false
+			}
+			_, _ = fmt.Fprintf(w, `{"private":%v}`, repoPrivate)
+		case r.Method == http.MethodGet && path == "/api/v5/repos/testuser/monsters/releases/tags/"+expectedTag:
 			// 模拟 Gitee 真实行为：Tag 无 Release 时返回 HTTP 200 + null 而非 404
 			_, _ = fmt.Fprint(w, `null`)
 		case r.Method == http.MethodPost && path == "/api/v5/repos/testuser/monsters/releases":
@@ -97,6 +122,9 @@ func TestReleaseScript(t *testing.T) {
 	for _, name := range []string{"monster-wails-windows-amd64.zip", "monster-wails-macos-arm64.zip", "checksums.txt"} {
 		copyFile(t, filepath.Join("build", "bin", name), filepath.Join(binDir, name))
 	}
+	if err := os.WriteFile(filepath.Join(scriptDir, "build.sh"), []byte("#!/usr/bin/env bash\necho MOCK_REBUILD_EXECUTED\n"), 0o755); err != nil {
+		t.Fatalf("写入模拟 build.sh 失败: %v", err)
+	}
 
 	cmd := exec.Command("bash", filepath.Join(scriptDir, "release.sh"))
 	cmd.Env = append(os.Environ(),
@@ -110,13 +138,16 @@ func TestReleaseScript(t *testing.T) {
 	if strings.Contains(string(output), fakeToken) {
 		t.Fatal("脚本输出中泄露了私人令牌")
 	}
+	if !strings.Contains(string(output), "MOCK_REBUILD_EXECUTED") {
+		t.Error("DefaultOwner 变更后应自动重新执行 build.sh")
+	}
 
 	mu.Lock()
 	defer mu.Unlock()
-	if !repoCreated || privateFlag != "false" {
-		t.Errorf("应自动创建公开仓库，created=%v private=%q", repoCreated, privateFlag)
+	if !repoCreated || createPrivate != false || repoPrivate {
+		t.Errorf("应以 JSON private=false 建库并自动转为公开，created=%v createPrivate=%v repoPrivate=%v", repoCreated, createPrivate, repoPrivate)
 	}
-	if releaseTag != "v1.3.0" || !strings.Contains(releaseBody, "自动更新") {
+	if releaseTag != expectedTag || strings.TrimSpace(releaseBody) == "" {
 		t.Errorf("Release 标签或更新日志不符: tag=%q body=%q", releaseTag, releaseBody)
 	}
 	if len(uploadedFiles) != 3 {

@@ -32,7 +32,7 @@ var assets embed.FS
 
 const (
 	// appVersion 应用版本号（语义化版本：feat 升 minor、fix 升 patch）
-	appVersion = "1.3.6"
+	appVersion = "1.3.7"
 	// windowTitle 窗口标题（含版本号，便于问题反馈时定位版本）
 	windowTitle = "Monster 怪物计数器 v" + appVersion
 	// floatingWindowTitle 浮窗进程窗口标题
@@ -119,13 +119,25 @@ func main() {
 		instanceID = floatingInstanceID
 	}
 
-	// 看门狗：若 5 秒内未触发 OnDomReady，记录窗口状态与可能原因（资源加载失败/WebView2 异常）
+	// WebView2 预检：wails.Run 内部的 chromium.Embed 失败时仅写 stdout 并退出/死等，提前检测并记录日志、弹窗引导
+	webviewInfo, webviewOK := windowutil.CheckWebView2Runtime()
+	logStartup("webview2 preflight: %s, 当前 WebView2 进程: %s", webviewInfo, windowutil.ListWebView2Processes())
+	if !webviewOK {
+		if !floatingOnly {
+			windowutil.PromptInstallWebView2(webviewInfo)
+		}
+		logStartup("webview2 runtime unavailable, abort before wails.Run")
+		return
+	}
+
+	// 看门狗：若 2 秒内未触发 OnDomReady，记录窗口状态与 WebView2 进程列表（定位 Embed 卡死）
 	domReady := make(chan struct{})
 	go func() {
 		select {
 		case <-domReady:
-		case <-time.After(5 * time.Second):
-			logStartup("watchdog: 5s 内未触发 OnDomReady，主窗口状态=%s", windowutil.DescribeMainWindow())
+		case <-time.After(2 * time.Second):
+			logStartup("watchdog: 2s 内未触发 OnDomReady，窗口状态=%s, WebView2 进程=%s",
+				windowutil.DescribeMainWindow(), windowutil.ListWebView2Processes())
 		}
 	}()
 
@@ -144,11 +156,14 @@ func main() {
 			if !floatingOnly {
 				runtime.WindowCenter(ctx)
 				runtime.WindowShow(ctx)
-				if info, err := windowutil.EnsureMainWindowVisible(); err != nil {
-					logStartup("ensureMainWindowVisible err: %v", err)
-				} else {
-					logStartup("ensureMainWindowVisible: %s", info)
-				}
+				// Windows 下 WindowShow 异步生效，延迟 500ms 再检查可见性并归位，避免误报「未找到可见主窗口」
+				time.AfterFunc(500*time.Millisecond, func() {
+					if info, err := windowutil.EnsureMainWindowVisible(); err != nil {
+						logStartup("ensureMainWindowVisible err: %v", err)
+					} else {
+						logStartup("ensureMainWindowVisible: %s", info)
+					}
+				})
 				return
 			}
 			// 窗口可见后再次应用工具窗口样式与持久化位置，避免启动阶段被 Wails 初始布局覆盖

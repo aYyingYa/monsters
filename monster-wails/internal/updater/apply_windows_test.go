@@ -10,7 +10,7 @@ import (
 // #region Windows 替换脚本回归测试
 
 func TestWindowsApplyScript(t *testing.T) {
-	for _, required := range []string{"WaitForExit", "Copy-Item", "Start-Process", "Get-Process"} {
+	for _, required := range []string{"WaitForExit", "Copy-Item", "Start-Process", "Get-Process", "update-bak", "monster-update.log"} {
 		if !strings.Contains(windowsApplyScript, required) {
 			t.Errorf("PowerShell 替换脚本缺少关键步骤 %s", required)
 		}

@@ -31,6 +31,7 @@ func FetchExpectedSHA256(ctx context.Context, client *http.Client, checksumsURL,
 	if err != nil {
 		return "", fmt.Errorf("构造校验请求失败: %w", err)
 	}
+	req.Header.Set("User-Agent", "monster-wails-updater")
 	resp, err := client.Do(req)
 	if err != nil {
 		return "", fmt.Errorf("下载校验文件失败: %w", err)
@@ -79,6 +80,7 @@ func DownloadAndVerify(ctx context.Context, client *http.Client, info UpdateInfo
 	if err != nil {
 		return "", fmt.Errorf("构造下载请求失败: %w", err)
 	}
+	req.Header.Set("User-Agent", "monster-wails-updater")
 	resp, err := client.Do(req)
 	if err != nil {
 		return "", fmt.Errorf("下载更新包失败: %w", err)

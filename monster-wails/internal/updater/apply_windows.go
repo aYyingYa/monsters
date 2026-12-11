@@ -17,18 +17,30 @@ import (
 const (
 	// createNoWindow CREATE_NO_WINDOW：创建隐藏控制台（而非 DETACHED_PROCESS 无控制台），避免 CUI 子进程弹出黑框
 	createNoWindow = 0x08000000
-	// windowsApplyScript Windows PowerShell 替换重启脚本（直接等待进程句柄退出 + 覆盖重试，不依赖 tasklist/timeout 控制台命令）
+	// windowsApplyScript Windows PowerShell 替换重启脚本（等待句柄退出 + 备份回滚 + 重试覆盖 + 日志与失败弹窗）
 	windowsApplyScript = `param(
     [Parameter(Mandatory=$true)][string]$TargetExe,
     [Parameter(Mandatory=$true)][string]$SourceExe,
     [Parameter(Mandatory=$true)][int]$AppPid,
     [Parameter(Mandatory=$true)][string]$StagingDir
 )
-$ErrorActionPreference = "Stop"
+$logPath = Join-Path $env:TEMP "monster-update.log"
+function Write-UpdateLog([string]$msg) {
+    $line = "{0} {1}" -f (Get-Date -Format "yyyy-MM-dd HH:mm:ss.fff"), $msg
+    Add-Content -LiteralPath $logPath -Value $line -Encoding UTF8 -ErrorAction SilentlyContinue
+}
+$backupExe = "$TargetExe.update-bak"
 try {
+    Write-UpdateLog "start update: target=$TargetExe pid=$AppPid"
     $proc = Get-Process -Id $AppPid -ErrorAction SilentlyContinue
     if ($null -ne $proc) {
         $null = $proc.WaitForExit(60000)
+    }
+    if (Test-Path -LiteralPath $backupExe) {
+        Remove-Item -LiteralPath $backupExe -Force -ErrorAction SilentlyContinue
+    }
+    if (Test-Path -LiteralPath $TargetExe) {
+        Copy-Item -LiteralPath $TargetExe -Destination $backupExe -Force -ErrorAction Stop
     }
     $copied = $false
     for ($i = 0; $i -lt 10; $i++) {
@@ -37,18 +49,29 @@ try {
             $copied = $true
             break
         } catch {
+            Write-UpdateLog ("copy retry {0}: {1}" -f $i, $_.Exception.Message)
             Start-Sleep -Milliseconds 500
         }
     }
     if (-not $copied) {
         throw "Copy-Item failed after retries"
     }
+    if (Test-Path -LiteralPath $backupExe) {
+        Remove-Item -LiteralPath $backupExe -Force -ErrorAction SilentlyContinue
+    }
+    Write-UpdateLog "copy succeeded, restarting"
     Start-Process -FilePath $TargetExe
     Remove-Item -LiteralPath $StagingDir -Recurse -Force -ErrorAction SilentlyContinue
 } catch {
+    Write-UpdateLog "update failed: $($_.Exception.Message)"
+    if (Test-Path -LiteralPath $backupExe) {
+        Copy-Item -LiteralPath $backupExe -Destination $TargetExe -Force -ErrorAction SilentlyContinue
+    }
     if (Test-Path -LiteralPath $TargetExe) {
         Start-Process -FilePath $TargetExe
     }
+    Add-Type -AssemblyName System.Windows.Forms -ErrorAction SilentlyContinue
+    [System.Windows.Forms.MessageBox]::Show("自动更新失败，已尝试恢复原版本。日志：$logPath", "Monster 更新提示") | Out-Null
     exit 1
 }
 `

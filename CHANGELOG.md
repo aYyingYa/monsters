@@ -2,6 +2,13 @@
 
 本文件记录 Monster 怪物计数器桌面版的版本变更历史，版本号遵循语义化版本规范（`feat` 升 minor、`fix` 升 patch）。
 
+## [1.3.4] - 2026-12-11
+
+### 优化
+- 双端自动替换脚本补充日志记录（Windows 写入 `%TEMP%\monster-update.log`，失败时弹出系统提示框；macOS 写入 `$TMPDIR/monster-update.log`），便于排查替换异常。
+- Windows 自动替换前先备份原 `monster.exe.update-bak`，重试覆盖失败时自动回滚备份再启动旧版本，避免写入中断损坏程序。
+- 解压暂存完成后自动清理已下载的 zip 安装包与空下载目录，校验文件与更新包下载补充 `User-Agent`。
+
 ## [1.3.3] - 2026-12-11
 
 ### 修复

@@ -14,30 +14,37 @@ import (
 
 // #region macOS 自动替换与重启
 
-// darwinApplyScript macOS 替换重启脚本（等待主进程退出后原子替换 .app，失败自动回滚备份）
+// darwinApplyScript macOS 替换重启脚本（等待主进程退出后原子替换 .app，失败自动回滚备份并记录日志）
 const darwinApplyScript = `#!/bin/sh
 TARGET_APP="$1"
 NEW_APP="$2"
 APP_PID="$3"
 STAGING_DIR="$4"
-while kill -0 "$APP_PID" 2>/dev/null; do
-  sleep 0.2
-done
-BACKUP_APP="${TARGET_APP}.update-bak"
-rm -rf "$BACKUP_APP"
-if ! mv "$TARGET_APP" "$BACKUP_APP"; then
-  open "$TARGET_APP"
-  exit 1
-fi
-if mv "$NEW_APP" "$TARGET_APP"; then
+LOG_FILE="${TMPDIR:-/tmp}/monster-update.log"
+{
+  echo "$(date '+%Y-%m-%d %H:%M:%S') start update: target=$TARGET_APP pid=$APP_PID"
+  while kill -0 "$APP_PID" 2>/dev/null; do
+    sleep 0.2
+  done
+  BACKUP_APP="${TARGET_APP}.update-bak"
   rm -rf "$BACKUP_APP"
-  rm -rf "$STAGING_DIR"
-  open "$TARGET_APP"
-else
-  mv "$BACKUP_APP" "$TARGET_APP"
-  open "$TARGET_APP"
-  exit 1
-fi
+  if ! mv "$TARGET_APP" "$BACKUP_APP"; then
+    echo "backup failed"
+    open "$TARGET_APP"
+    exit 1
+  fi
+  if mv "$NEW_APP" "$TARGET_APP"; then
+    echo "swap succeeded, restarting"
+    rm -rf "$BACKUP_APP"
+    rm -rf "$STAGING_DIR"
+    open "$TARGET_APP"
+  else
+    echo "swap failed, rolling back"
+    mv "$BACKUP_APP" "$TARGET_APP"
+    open "$TARGET_APP"
+    exit 1
+  fi
+} >> "$LOG_FILE" 2>&1
 `
 
 // findAppBundle 从可执行文件路径（.../X.app/Contents/MacOS/bin）反推 .app 包路径

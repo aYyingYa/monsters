@@ -12,13 +12,15 @@ import (
 
 // #region 更新包解压（防 ZipSlip 目录穿越）
 
-// StagePackage 将校验通过的 zip 更新包解压到独立临时目录，返回暂存目录路径
+// StagePackage 将校验通过的 zip 更新包解压到独立临时目录并清理已下载的 zip，返回暂存目录路径
 func StagePackage(zipPath string) (string, error) {
 	stagingDir := filepath.Join(os.TempDir(), fmt.Sprintf("monster-update-%d", time.Now().UnixNano()))
 	if err := unzipToDir(zipPath, filepath.Join(stagingDir, "payload")); err != nil {
 		_ = os.RemoveAll(stagingDir)
 		return "", err
 	}
+	_ = os.Remove(zipPath)
+	_ = os.Remove(filepath.Dir(zipPath))
 	return stagingDir, nil
 }
 

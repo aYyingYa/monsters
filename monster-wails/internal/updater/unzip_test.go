@@ -47,6 +47,37 @@ func TestUnzipToDir(t *testing.T) {
 	}
 }
 
+func TestStagePackageCleansUpZip(t *testing.T) {
+	downloadDir := filepath.Join(t.TempDir(), "download")
+	if err := os.MkdirAll(downloadDir, 0o755); err != nil {
+		t.Fatalf("创建下载目录失败: %v", err)
+	}
+	zipPath := writeTestZip(t, map[string]string{"monster.exe": "bin"})
+	movedZip := filepath.Join(downloadDir, "pkg.zip")
+	data, err := os.ReadFile(zipPath)
+	if err != nil {
+		t.Fatalf("读取测试 zip 失败: %v", err)
+	}
+	if err := os.WriteFile(movedZip, data, 0o600); err != nil {
+		t.Fatalf("写入下载 zip 失败: %v", err)
+	}
+
+	stagingDir, err := StagePackage(movedZip)
+	if err != nil {
+		t.Fatalf("StagePackage 失败: %v", err)
+	}
+	defer func() { _ = os.RemoveAll(stagingDir) }()
+	if _, err := os.Stat(movedZip); !os.IsNotExist(err) {
+		t.Error("解压成功后应删除已下载的 zip 安装包")
+	}
+	if _, err := os.Stat(downloadDir); !os.IsNotExist(err) {
+		t.Error("解压成功后应清理空的下载目录")
+	}
+	if _, err := os.Stat(filepath.Join(stagingDir, "payload", "monster.exe")); err != nil {
+		t.Errorf("暂存目录中应保留解压后的文件: %v", err)
+	}
+}
+
 func TestUnzipToDirRejectsZipSlip(t *testing.T) {
 	zipPath := writeTestZip(t, map[string]string{
 		"../evil.txt": "malicious",

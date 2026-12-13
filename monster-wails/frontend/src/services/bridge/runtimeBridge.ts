@@ -1,4 +1,4 @@
-import { EVENT_CLOSE_REQUESTED, EVENT_UPDATE_AVAILABLE, EVENT_UPDATE_PROGRESS } from "../../configs";
+import { EVENT_CLOSE_REQUESTED, EVENT_UPDATE_AVAILABLE, EVENT_UPDATE_PROGRESS, EVENT_WORLD_TOGGLED } from "../../configs";
 import type { UpdateInfo } from "../../types/App";
 
 // #region Wails 运行时事件与外链桥接（类型安全封装，避免引入含 any 的 wailsjs 声明）
@@ -69,6 +69,13 @@ const
   onUpdateProgress = (handler: (percent: number) => void): (() => void) =>
     subscribeEvent<number>(EVENT_UPDATE_PROGRESS, handler),
   /**
+   * 订阅快捷键切换是否在本世界事件
+   * @param handler 回调最新是否在本世界状态
+   * @returns 取消订阅函数
+   */
+  onWorldToggled = (handler: (isInWorld: boolean) => void): (() => void) =>
+    subscribeEvent<boolean>(EVENT_WORLD_TOGGLED, handler),
+  /**
    * 使用系统默认浏览器打开 Gitee Release 下载页（校验域名防任意协议跳转）
    * @param url 目标链接
    */
@@ -83,5 +90,5 @@ const
     window.open(url, "_blank", "noopener,noreferrer");
   };
 
-export { onCloseRequested, onUpdateAvailable, onUpdateProgress, openExternalURL };
+export { onCloseRequested, onUpdateAvailable, onUpdateProgress, onWorldToggled, openExternalURL };
 // #endregion

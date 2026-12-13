@@ -162,6 +162,20 @@ func TestValidateSettings(t *testing.T) {
 			t.Errorf("重置与开始同键应报重复，得到 %v", err)
 		}
 	})
+	t.Run("切换本世界动作默认不绑定且可配置", func(t *testing.T) {
+		settings := DefaultSettings()
+		if settings.Hotkeys[types.HotkeyActionToggleWorld] != "" {
+			t.Errorf("默认切换本世界快捷键 = %q，期望默认不绑定", settings.Hotkeys[types.HotkeyActionToggleWorld])
+		}
+		settings.Hotkeys[types.HotkeyActionToggleWorld] = "alt+ctrl+w"
+		validated, err := ValidateSettings(settings)
+		if err != nil {
+			t.Fatalf("ValidateSettings() err = %v", err)
+		}
+		if validated.Hotkeys[types.HotkeyActionToggleWorld] != "Ctrl+Alt+W" {
+			t.Errorf("切换本世界快捷键规范化 = %q，期望 Ctrl+Alt+W", validated.Hotkeys[types.HotkeyActionToggleWorld])
+		}
+	})
 	t.Run("合法设置通过", func(t *testing.T) {
 		settings := DefaultSettings()
 		if _, err := ValidateSettings(settings); err != nil {

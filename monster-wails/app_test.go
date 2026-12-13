@@ -399,6 +399,26 @@ func TestApp_HotkeyResetAction(t *testing.T) {
 	}
 }
 
+func TestApp_HotkeyToggleWorldAction(t *testing.T) {
+	app := newTestApp(t)
+	app.SetTimerFormSnapshot(&types.MonsterFormValues{
+		Name:             "浊水",
+		Count:            "26",
+		Type:             types.MonsterTypeElite,
+		IsInCurrentWorld: true,
+	})
+	app.handleHotkeyAction(hotkey.ActionToggleWorld)
+	values, ok := app.readSnapshot()
+	if !ok || values.IsInCurrentWorld {
+		t.Errorf("第一次切换后快照 = (%+v, %v)，期望本世界为否", values, ok)
+	}
+	app.handleHotkeyAction(hotkey.ActionToggleWorld)
+	values, _ = app.readSnapshot()
+	if !values.IsInCurrentWorld {
+		t.Errorf("第二次切换后快照 = %+v，期望本世界为是", values)
+	}
+}
+
 func TestResolveWebviewDataPath(t *testing.T) {
 	mainPath := resolveWebviewDataPath(false)
 	floatingPath := resolveWebviewDataPath(true)

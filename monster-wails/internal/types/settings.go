@@ -16,6 +16,8 @@ const (
 	HotkeyActionTimerStop HotkeyAction = "timerStop"
 	// HotkeyActionTimerReset 重置计时（归零并取消记录）
 	HotkeyActionTimerReset HotkeyAction = "timerReset"
+	// HotkeyActionToggleWorld 切换是否在本世界
+	HotkeyActionToggleWorld HotkeyAction = "toggleWorld"
 )
 
 // HotkeyBinding 快捷键绑定（空串表示未绑定）。

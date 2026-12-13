@@ -20,6 +20,8 @@ export const
   DEFAULT_NOTIFY_DURATION_MS = 800,
   /** 请求前端弹出关闭行为确认框的事件名（与 Go 侧一致） */
   EVENT_CLOSE_REQUESTED = "app:close-requested",
+  /** 快捷键切换是否在本世界后同步表单的事件名（与 Go 侧一致） */
+  EVENT_WORLD_TOGGLED = "app:world-toggled",
   /** 筛选确认按钮文案 */
   FILTER_CONFIRM_TEXT = "确定",
   /** 筛选重置按钮文案 */
@@ -62,6 +64,8 @@ export const
   SETTINGS_HOTKEY_START_LABEL = "开始计时",
   /** 设置页-结束记录快捷键标签 */
   SETTINGS_HOTKEY_STOP_LABEL = "结束并记录",
+  /** 设置页-切换是否本世界快捷键标签 */
+  SETTINGS_HOTKEY_WORLD_LABEL = "切换是否本世界",
   /** 设置页-通知显示时长补充说明 */
   SETTINGS_NOTIFY_DURATION_EXTRA = "横幅自动收起时间（仅 Windows 生效），范围 100~10000ms",
   /** 设置页-通知显示时长标签 */

@@ -20,6 +20,8 @@ const (
 	ActionTimerStop uint32 = 3
 	// ActionTimerReset 重置计时动作（归零并取消记录）
 	ActionTimerReset uint32 = 4
+	// ActionToggleWorld 切换是否在本世界动作
+	ActionToggleWorld uint32 = 5
 )
 
 // #endregion

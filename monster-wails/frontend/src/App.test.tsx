@@ -1,9 +1,15 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
-import type { AppSettings } from "./types/settings";
-import type { FormValues, HistoryState, SummaryResult, TimerState } from "./types/App";
+import type { FormValues, HistoryState, SummaryResult } from "./types/App";
+import {
+  CARD_STUB_FIXTURE,
+  EMPTY_HISTORY_FIXTURE,
+  IDLE_TIMER_FIXTURE,
+  SETTINGS_FIXTURE,
+  SUMMARY_STUB_FIXTURE,
+} from "./test/appFixtures";
 import {
   cascadeOnTypeChange,
   ensureDate,
@@ -18,6 +24,7 @@ import {
   onCloseRequested,
   onUpdateAvailable,
   onUpdateProgress,
+  onWorldToggled,
   setActiveDate,
   setTimerFormSnapshot,
   timerGetState,
@@ -39,6 +46,7 @@ vi.mock("./services/wailsBridge", () => ({
   onCloseRequested: vi.fn(),
   onUpdateAvailable: vi.fn(),
   onUpdateProgress: vi.fn(),
+  onWorldToggled: vi.fn(),
   setActiveDate: vi.fn(),
   setTimerFormSnapshot: vi.fn(),
   timerGetState: vi.fn(),
@@ -57,47 +65,6 @@ const
     type: "精英怪",
   },
   EDITED_COUNT = "27",
-  SETTINGS: AppSettings = {
-    autoCheckUpdate: true,
-    closeAction: "tray",
-    floatingClickThrough: false,
-    floatingMode: true,
-    hotkeys: { timerStart: "F1", timerStop: "F2" },
-    ignoredUpdateVersion: "",
-    notifyDurationMs: 800,
-    notifyOnHotkey: true,
-    notifyOnLimitReached: true,
-    notifyOnTimerEnd: true,
-    rememberCloseAction: false,
-  },
-  IDLE_TIMER: TimerState = {
-    elapsedMs: 0,
-    mode: "idle",
-    snapshotAt: 0,
-  },
-  CARD_STUB = {
-    active: false,
-    carText: "",
-    count: 0,
-    inWorldNames: [],
-    limit: 400,
-    limitWarningText: "",
-    notInWorldText: "本世界已无：",
-    progressText: "0/400",
-    remainingText: "",
-    title: "精英怪",
-  },
-  SUMMARY_STUB: SummaryResult = {
-    default: { ...CARD_STUB, limit: 2000, progressText: "0/2000", title: "小怪" },
-    elite: CARD_STUB,
-  },
-  EMPTY_HISTORY = {
-    dishItems: [],
-    dishRowTitle: "可点菜：",
-    formDefaults: { countByName: {}, nameByType: {} },
-    nameMonsterMap: {},
-    nameOrder: [],
-  },
   /**
    * 创建可手动控制 resolve 时机的 Promise
    * @returns Promise 与 resolve 函数
@@ -135,10 +102,11 @@ const
    */
   setupRuntimeMocks = (): void => {
     vi.mocked(getWindowMode).mockResolvedValue({ floating: false, version: "1.3.4" });
-    vi.mocked(getSettings).mockResolvedValue(SETTINGS);
+    vi.mocked(getSettings).mockResolvedValue(SETTINGS_FIXTURE);
     vi.mocked(onCloseRequested).mockReturnValue(unsubscribe);
     vi.mocked(onUpdateAvailable).mockReturnValue(unsubscribe);
     vi.mocked(onUpdateProgress).mockReturnValue(unsubscribe);
+    vi.mocked(onWorldToggled).mockReturnValue(unsubscribe);
     vi.mocked(setTimerFormSnapshot).mockResolvedValue();
   },
   /**
@@ -147,12 +115,12 @@ const
   setupMonsterMocks = (): void => {
     vi.mocked(ensureDate).mockResolvedValue();
     vi.mocked(setActiveDate).mockResolvedValue();
-    vi.mocked(loadHistory).mockResolvedValue(EMPTY_HISTORY);
+    vi.mocked(loadHistory).mockResolvedValue(EMPTY_HISTORY_FIXTURE);
     vi.mocked(listDates).mockResolvedValue(["2026-12-12"]);
     vi.mocked(getGameDate).mockResolvedValue("2026-12-12");
     vi.mocked(loadMonsters).mockResolvedValue([]);
-    vi.mocked(timerGetState).mockResolvedValue(IDLE_TIMER);
-    vi.mocked(getSummary).mockResolvedValue(SUMMARY_STUB);
+    vi.mocked(timerGetState).mockResolvedValue(IDLE_TIMER_FIXTURE);
+    vi.mocked(getSummary).mockResolvedValue(SUMMARY_STUB_FIXTURE);
   },
   /**
    * 断言名称与数量输入框当前值
@@ -250,13 +218,13 @@ describe("App 锄地页保活与快照同步", () => {
   it("Go 首次启动返回 null 切片（dishItems/nameOrder/inWorldNames）时正常渲染不崩溃", async () => {
     const
       nullSliceHistory = {
-        ...EMPTY_HISTORY,
+        ...EMPTY_HISTORY_FIXTURE,
         dishItems: null,
         nameOrder: null,
       } as unknown as HistoryState,
       nullSliceSummary = {
-        default: { ...CARD_STUB, inWorldNames: null },
-        elite: { ...CARD_STUB, inWorldNames: null },
+        default: { ...CARD_STUB_FIXTURE, inWorldNames: null },
+        elite: { ...CARD_STUB_FIXTURE, inWorldNames: null },
       } as unknown as SummaryResult;
     vi.mocked(loadHistory).mockResolvedValue(nullSliceHistory);
     vi.mocked(getSummary).mockResolvedValue(nullSliceSummary);
@@ -268,5 +236,34 @@ describe("App 锄地页保活与快照同步", () => {
     }, WAIT_OPTIONS);
     expect(screen.getAllByText("本世界已无：")).toHaveLength(SUMMARY_CARD_COUNT);
     expect(screen.queryByText("页面渲染出现异常")).not.toBeInTheDocument();
+  });
+
+  it("快捷键切换本世界事件同步表单开关并回推快照", async () => {
+    vi.mocked(getFormSnapshot).mockResolvedValue(SNAPSHOT);
+    render(createElement(App));
+    await waitFor(() => {
+      expectFormValues("浊水", "26");
+    }, WAIT_OPTIONS);
+    const
+      FIRST_CALL_INDEX = 0,
+      FIRST_ARG_INDEX = 0,
+      worldSwitch = screen.getByRole("switch", { name: "是否在本世界" }),
+      handler = vi.mocked(onWorldToggled).mock.calls[FIRST_CALL_INDEX][FIRST_ARG_INDEX] as (value: boolean) => void;
+    expect(worldSwitch).toBeChecked();
+    act(() => {
+      handler(false);
+    });
+
+    await waitFor(() => {
+      expect(screen.getByRole("switch", { name: "是否在本世界" })).not.toBeChecked();
+    });
+    await waitFor(() => {
+      expect(setTimerFormSnapshot).toHaveBeenLastCalledWith({
+        count: "26",
+        isInCurrentWorld: false,
+        name: "浊水",
+        type: "精英怪",
+      });
+    });
   });
 });

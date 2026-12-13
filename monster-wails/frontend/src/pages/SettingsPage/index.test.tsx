@@ -38,7 +38,7 @@ const
     notifyOnTimerEnd: true,
     rememberCloseAction: false,
   },
-  HOTKEY_ROW_COUNT = 4,
+  HOTKEY_ROW_COUNT = 5,
   unsubscribe = (): void => {
     // 空取消订阅
   };

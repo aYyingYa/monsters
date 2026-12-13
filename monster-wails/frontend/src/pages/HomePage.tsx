@@ -9,7 +9,7 @@ import useMonsterPage from "../hooks/useMonsterPage";
 import styles from "./HomePage.module.less";
 import { FORM_DEFAULT_MONSTER_TYPE, TRANSFER_KIND_CHUDI } from "../configs";
 import type { FormValues } from "../types/App";
-import { setTimerFormSnapshot } from "../services/wailsBridge";
+import { onWorldToggled, setTimerFormSnapshot } from "../services/wailsBridge";
 
 // #region 锄地首页组件
 /**
@@ -61,6 +61,9 @@ const HomePage: React.FC = () => {
   watchedName = Form.useWatch("name", form),
   watchedCount = Form.useWatch("count", form),
   watchedIsInCurrentWorld = Form.useWatch("isInCurrentWorld", form);
+
+  // 快捷键切换「是否在本世界」：Go 侧翻转后推送事件，此处同步回表单开关（setFieldValue 触发快照回推，值一致幂等）
+  useEffect(() => onWorldToggled((isInWorld) => form.setFieldValue("isInCurrentWorld", isInWorld)), [form]);
 
   // 表单字段变化时同步快照到 Go 侧（浮窗展示与全局快捷键的数据源；须待初始快照恢复完成后再推送，避免空表单覆盖持久化快照）
   useEffect(() => {

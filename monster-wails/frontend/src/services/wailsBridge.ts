@@ -50,6 +50,7 @@ export {
   onCloseRequested,
   onUpdateAvailable,
   onUpdateProgress,
+  onWorldToggled,
   openExternalURL,
 } from "./bridge/runtimeBridge";
 export {

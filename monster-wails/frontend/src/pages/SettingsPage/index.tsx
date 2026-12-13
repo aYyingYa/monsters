@@ -10,6 +10,7 @@ import {
   SETTINGS_HOTKEY_RESET_LABEL,
   SETTINGS_HOTKEY_START_LABEL,
   SETTINGS_HOTKEY_STOP_LABEL,
+  SETTINGS_HOTKEY_WORLD_LABEL,
   SETTINGS_NOTIFY_DURATION_LABEL,
   SETTINGS_NOTIFY_HOTKEY_LABEL,
   SETTINGS_NOTIFY_LIMIT_LABEL,
@@ -82,6 +83,7 @@ const SettingsPage: React.FC = () => {
       { action: "timerPauseResume", label: SETTINGS_HOTKEY_PAUSE_LABEL },
       { action: "timerStop", label: SETTINGS_HOTKEY_STOP_LABEL },
       { action: "timerReset", label: SETTINGS_HOTKEY_RESET_LABEL },
+      { action: "toggleWorld", label: SETTINGS_HOTKEY_WORLD_LABEL },
     ],
     message = useSafeMessage(),
     /** 当前设置（null 表示加载中） */

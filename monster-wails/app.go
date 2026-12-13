@@ -61,6 +61,12 @@ const (
 	messageHotkeyResumed = "继续计时"
 	// messageHotkeyReset 快捷键重置提示
 	messageHotkeyReset = "已重置计时"
+	// messageHotkeyWorldOn 切换本世界开启提示
+	messageHotkeyWorldOn = "本世界：是"
+	// messageHotkeyWorldOff 切换本世界关闭提示
+	messageHotkeyWorldOff = "本世界：否"
+	// eventWorldToggled 快捷键切换是否在本世界后推送给前端同步表单的事件名
+	eventWorldToggled = "app:world-toggled"
 	// notifyTitleTimer 计时类通知标题
 	notifyTitleTimer = "Monster 怪物计数器"
 	// transferFileFilterDisplay 导入导出文件对话框过滤显示名
@@ -211,6 +217,8 @@ func (a *App) registerHotkeys() error {
 			bindings[hotkey.ActionTimerStop] = string(binding)
 		case types.HotkeyActionTimerReset:
 			bindings[hotkey.ActionTimerReset] = string(binding)
+		case types.HotkeyActionToggleWorld:
+			bindings[hotkey.ActionToggleWorld] = string(binding)
 		}
 	}
 	return a.hotkeys.Register(bindings)
@@ -1112,7 +1120,33 @@ func (a *App) handleHotkeyAction(actionID uint32) {
 		// 重置计时：归零并取消记录（空闲时为空操作，与界面重置按钮语义一致）
 		a.resetTimer()
 		a.notifyIfEnabled(notifyHotkey, messageHotkeyReset)
+	case hotkey.ActionToggleWorld:
+		// 切换是否在本世界：翻转表单快照并推送事件让前端同步开关
+		a.toggleWorldBySnapshot()
 	}
+}
+
+// toggleWorldBySnapshot 翻转表单快照的「是否在本世界」（无快照时按精英怪默认值初始化），推送事件给前端并通知
+func (a *App) toggleWorldBySnapshot() {
+	notifyHotkey := a.currentSettings().NotifyOnHotkey
+	a.snapshotMu.Lock()
+	snapshot := a.formSnapshot
+	if !a.hasSnapshot {
+		snapshot = types.MonsterFormValues{Type: types.MonsterTypeElite, IsInCurrentWorld: true}
+	}
+	snapshot.IsInCurrentWorld = !snapshot.IsInCurrentWorld
+	a.formSnapshot = snapshot
+	a.hasSnapshot = true
+	a.snapshotMu.Unlock()
+	a.persistTimerState()
+	if a.ctx != nil {
+		runtime.EventsEmit(a.ctx, eventWorldToggled, snapshot.IsInCurrentWorld)
+	}
+	message := messageHotkeyWorldOff
+	if snapshot.IsInCurrentWorld {
+		message = messageHotkeyWorldOn
+	}
+	a.notifyIfEnabled(notifyHotkey, message)
 }
 
 // GetWindowMode 窗口模式信息（前端启动时确定渲染形态：浮窗子进程渲染浮窗，主进程渲染主界面）

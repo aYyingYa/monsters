@@ -18,6 +18,8 @@ const (
 	ActionTimerPauseResume uint32 = 2
 	// ActionTimerStop 结束并记录动作
 	ActionTimerStop uint32 = 3
+	// ActionTimerReset 重置计时动作（归零并取消记录）
+	ActionTimerReset uint32 = 4
 )
 
 // #endregion

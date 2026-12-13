@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"monster-wails/internal/domain"
+	"monster-wails/internal/hotkey"
 	"monster-wails/internal/storage"
 	"monster-wails/internal/types"
 )
@@ -382,6 +383,19 @@ func TestApp_SaveSettingsHotkeyRollback(t *testing.T) {
 	}
 	if manager.registerCalls != 2 {
 		t.Errorf("应尝试注册新热键并恢复旧热键（共 2 次），实际 %d 次", manager.registerCalls)
+	}
+}
+
+func TestApp_HotkeyResetAction(t *testing.T) {
+	app := newTestApp(t)
+	app.startTimer()
+	if app.timer.State().Mode != types.TimerModeRunning {
+		t.Fatal("预置运行状态失败")
+	}
+	app.handleHotkeyAction(hotkey.ActionTimerReset)
+	state := app.timer.State()
+	if state.Mode != types.TimerModeIdle || state.ElapsedMs != 0 {
+		t.Errorf("重置后计时状态 = %+v，期望 idle 且归零", state)
 	}
 }
 

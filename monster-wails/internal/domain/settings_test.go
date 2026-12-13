@@ -14,6 +14,9 @@ func TestDefaultSettings(t *testing.T) {
 	if settings.Hotkeys[types.HotkeyActionTimerStart] != "Ctrl+F1" {
 		t.Errorf("默认开始快捷键 = %q，期望 Ctrl+F1", settings.Hotkeys[types.HotkeyActionTimerStart])
 	}
+	if settings.Hotkeys[types.HotkeyActionTimerReset] != "" {
+		t.Errorf("默认重置快捷键 = %q，期望默认不绑定避免冲突", settings.Hotkeys[types.HotkeyActionTimerReset])
+	}
 	if !settings.NotifyOnHotkey || !settings.NotifyOnTimerEnd || !settings.NotifyOnLimitReached {
 		t.Errorf("默认通知开关应全部开启: %+v", settings)
 	}
@@ -142,6 +145,21 @@ func TestValidateSettings(t *testing.T) {
 		}
 		if validated.Hotkeys[types.HotkeyActionTimerStop] != "" {
 			t.Errorf("空绑定应保留为空")
+		}
+	})
+	t.Run("重置动作绑定规范化且参与查重", func(t *testing.T) {
+		settings := DefaultSettings()
+		settings.Hotkeys[types.HotkeyActionTimerReset] = "shift+ctrl+f4"
+		validated, err := ValidateSettings(settings)
+		if err != nil {
+			t.Fatalf("ValidateSettings() err = %v", err)
+		}
+		if validated.Hotkeys[types.HotkeyActionTimerReset] != "Ctrl+Shift+F4" {
+			t.Errorf("重置快捷键规范化 = %q，期望 Ctrl+Shift+F4", validated.Hotkeys[types.HotkeyActionTimerReset])
+		}
+		settings.Hotkeys[types.HotkeyActionTimerReset] = "Ctrl+F1"
+		if _, err := ValidateSettings(settings); !errors.Is(err, ErrHotkeyDuplicate) {
+			t.Errorf("重置与开始同键应报重复，得到 %v", err)
 		}
 	})
 	t.Run("合法设置通过", func(t *testing.T) {

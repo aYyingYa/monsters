@@ -50,6 +50,8 @@ export const
   SETTINGS_FLOATING_RESET_TEXT = "重置浮窗位置",
   /** 设置页-暂停继续快捷键标签 */
   SETTINGS_HOTKEY_PAUSE_LABEL = "暂停 / 继续",
+  /** 重置计时常量名 */
+  SETTINGS_HOTKEY_RESET_LABEL = "重置计时",
   /** 设置页-清除绑定悬浮提示 */
   SETTINGS_HOTKEY_CLEAR_TITLE = "右键清除绑定",
   /** 设置页-录制按钮初始文案 */

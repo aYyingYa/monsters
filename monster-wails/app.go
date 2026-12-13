@@ -59,6 +59,8 @@ const (
 	messageHotkeyPaused = "暂停计时"
 	// messageHotkeyResumed 快捷键继续提示
 	messageHotkeyResumed = "继续计时"
+	// messageHotkeyReset 快捷键重置提示
+	messageHotkeyReset = "已重置计时"
 	// notifyTitleTimer 计时类通知标题
 	notifyTitleTimer = "Monster 怪物计数器"
 	// transferFileFilterDisplay 导入导出文件对话框过滤显示名
@@ -207,6 +209,8 @@ func (a *App) registerHotkeys() error {
 			bindings[hotkey.ActionTimerPauseResume] = string(binding)
 		case types.HotkeyActionTimerStop:
 			bindings[hotkey.ActionTimerStop] = string(binding)
+		case types.HotkeyActionTimerReset:
+			bindings[hotkey.ActionTimerReset] = string(binding)
 		}
 	}
 	return a.hotkeys.Register(bindings)
@@ -1104,6 +1108,10 @@ func (a *App) handleHotkeyAction(actionID uint32) {
 		if _, err := a.TimerStopBySnapshot(); err != nil {
 			a.notifyIfEnabled(notifyHotkey, err.Error())
 		}
+	case hotkey.ActionTimerReset:
+		// 重置计时：归零并取消记录（空闲时为空操作，与界面重置按钮语义一致）
+		a.resetTimer()
+		a.notifyIfEnabled(notifyHotkey, messageHotkeyReset)
 	}
 }
 

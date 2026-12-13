@@ -7,6 +7,7 @@ import {
   SETTINGS_FLOATING_RESET_SUCCESS,
   SETTINGS_FLOATING_RESET_TEXT,
   SETTINGS_HOTKEY_PAUSE_LABEL,
+  SETTINGS_HOTKEY_RESET_LABEL,
   SETTINGS_HOTKEY_START_LABEL,
   SETTINGS_HOTKEY_STOP_LABEL,
   SETTINGS_NOTIFY_DURATION_LABEL,
@@ -80,6 +81,7 @@ const SettingsPage: React.FC = () => {
       { action: "timerStart", label: SETTINGS_HOTKEY_START_LABEL },
       { action: "timerPauseResume", label: SETTINGS_HOTKEY_PAUSE_LABEL },
       { action: "timerStop", label: SETTINGS_HOTKEY_STOP_LABEL },
+      { action: "timerReset", label: SETTINGS_HOTKEY_RESET_LABEL },
     ],
     message = useSafeMessage(),
     /** 当前设置（null 表示加载中） */

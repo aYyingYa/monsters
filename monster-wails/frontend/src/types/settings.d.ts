@@ -3,7 +3,13 @@ import type { MonsterFormValues } from "./App";
 // #region 设置与窗口模式类型（与 Go internal/types 对应）
 
 /** 全局快捷键动作标识 */
-export type HotkeyAction = "timerStart" | "timerPauseResume" | "timerStop" | "timerReset" | "toggleWorld";
+export type HotkeyAction =
+  | "timerStart"
+  | "timerPauseResume"
+  | "timerStop"
+  | "timerReset"
+  | "toggleWorld"
+  | "toggleMainWindow";
 
 /** 主窗口关闭按钮行为（tray=隐藏至托盘，quit=直接退出） */
 export type CloseAction = "tray" | "quit";

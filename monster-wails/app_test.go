@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"testing"
 	"time"
@@ -416,6 +417,52 @@ func TestApp_HotkeyToggleWorldAction(t *testing.T) {
 	values, _ = app.readSnapshot()
 	if !values.IsInCurrentWorld {
 		t.Errorf("第二次切换后快照 = %+v，期望本世界为是", values)
+	}
+}
+
+func TestApp_HotkeyToggleMainWindowAction(t *testing.T) {
+	originalHide, originalShow := hideAppWindow, showAppWindow
+	originalMinimised := isAppWindowMinimised
+	hideCount, showCount := 0, 0
+	minimised := false
+	hideAppWindow = func(context.Context) { hideCount++ }
+	showAppWindow = func(context.Context) { showCount++ }
+	isAppWindowMinimised = func(context.Context) bool { return minimised }
+	defer func() {
+		hideAppWindow = originalHide
+		showAppWindow = originalShow
+		isAppWindowMinimised = originalMinimised
+	}()
+	app := newTestApp(t)
+	app.settings = domain.DefaultSettings()
+	app.ctx = context.Background()
+
+	// 可见状态下触发：隐藏至托盘并置位标记
+	app.handleHotkeyAction(hotkey.ActionToggleMainWindow)
+	if hideCount != 1 || showCount != 0 {
+		t.Errorf("可见时触发应隐藏 1 次且不显示，得到 hide=%d show=%d", hideCount, showCount)
+	}
+	if !app.mainWindowHidden.Load() {
+		t.Error("隐藏后可见性标记应为 true")
+	}
+
+	// 隐藏状态下触发：恢复显示并清除标记
+	app.handleHotkeyAction(hotkey.ActionToggleMainWindow)
+	if hideCount != 1 || showCount != 1 {
+		t.Errorf("隐藏中触发应显示 1 次且不重复隐藏，得到 hide=%d show=%d", hideCount, showCount)
+	}
+	if app.mainWindowHidden.Load() {
+		t.Error("显示后可见性标记应为 false")
+	}
+
+	// 标记可见但实际最小化：视为不可见，触发走恢复显示
+	minimised = true
+	app.handleHotkeyAction(hotkey.ActionToggleMainWindow)
+	if showCount != 2 {
+		t.Errorf("最小化视为不可见，触发应显示，得到 show=%d", showCount)
+	}
+	if hideCount != 1 {
+		t.Errorf("最小化状态下不应再走隐藏，得到 hide=%d", hideCount)
 	}
 }
 

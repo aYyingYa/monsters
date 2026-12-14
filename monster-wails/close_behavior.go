@@ -47,6 +47,10 @@ var (
 		runtime.WindowSetAlwaysOnTop(ctx, true)
 		runtime.WindowSetAlwaysOnTop(ctx, false)
 	}
+	// isAppWindowMinimised 查询主窗口是否最小化（提取为包级变量便于单测替换；ctx 无效时 Wails 会直接退出进程，禁止在测试环境直调）
+	isAppWindowMinimised = func(ctx context.Context) bool {
+		return runtime.WindowIsMinimised(ctx)
+	}
 )
 
 // #endregion
@@ -62,10 +66,39 @@ func (a *App) startTray() {
 
 // showMainWindow 从托盘恢复并聚焦主窗口
 func (a *App) showMainWindow() {
+	a.showMainWindowFromTray()
+}
+
+// hideMainWindowToTray 隐藏主窗口至托盘并记录可见性状态（所有隐藏路径统一入口；ctx 未初始化时为空操作）
+func (a *App) hideMainWindowToTray() {
 	if a.ctx == nil {
 		return
 	}
+	a.mainWindowHidden.Store(true)
+	hideAppWindow(a.ctx)
+}
+
+// showMainWindowFromTray 恢复主窗口并记录可见性状态（托盘唤回、单实例唤起等所有显示路径统一入口；ctx 未初始化时为空操作）
+func (a *App) showMainWindowFromTray() {
+	if a.ctx == nil {
+		return
+	}
+	a.mainWindowHidden.Store(false)
 	showAppWindow(a.ctx)
+}
+
+// toggleMainWindow 切换主窗口显示/隐藏：隐藏走托盘语义（浮窗、计时与全局快捷键继续运行），显示时还原并置前
+func (a *App) toggleMainWindow() {
+	if a.ctx == nil || a.floatingOnly {
+		return
+	}
+	// 已隐藏或被最小化均视为不可见，统一走恢复路径
+	if a.mainWindowHidden.Load() || isAppWindowMinimised(a.ctx) {
+		a.showMainWindowFromTray()
+		return
+	}
+	a.hideMainWindowToTray()
+	a.notifyIfEnabled(a.currentSettings().NotifyOnHotkey, messageHotkeyMainHidden)
 }
 
 // quitApplication 标记强制退出并结束应用（供托盘退出菜单与前端确认退出调用）
@@ -92,7 +125,7 @@ func (a *App) handleWindowCloseRequest() {
 			return
 		}
 		logStartup("handleWindowCloseRequest: hide main window to tray")
-		hideAppWindow(a.ctx)
+		a.hideMainWindowToTray()
 		return
 	}
 	emitCloseRequested(a.ctx)
@@ -105,7 +138,7 @@ func (a *App) HideMainWindow(remember bool) error {
 			return err
 		}
 	}
-	hideAppWindow(a.ctx)
+	a.hideMainWindowToTray()
 	return nil
 }
 

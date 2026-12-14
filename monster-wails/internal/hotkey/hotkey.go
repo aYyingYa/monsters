@@ -22,6 +22,8 @@ const (
 	ActionTimerReset uint32 = 4
 	// ActionToggleWorld 切换是否在本世界动作
 	ActionToggleWorld uint32 = 5
+	// ActionToggleMainWindow 切换主窗口显示/隐藏动作（隐藏时缩小至托盘）
+	ActionToggleMainWindow uint32 = 6
 )
 
 // #endregion

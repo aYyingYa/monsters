@@ -39,7 +39,7 @@ var ErrNotifyDurationInvalid = fmt.Errorf("通知显示时长需在 %d~%d 毫秒
 // ErrCloseActionInvalid 关闭按钮行为非法
 var ErrCloseActionInvalid = errors.New("关闭按钮行为仅支持 tray（隐藏至托盘）或 quit（直接关闭）")
 
-// DefaultSettings 返回默认设置（开始/暂停/结束默认 Ctrl+F1/F2/F3，重置与切换本世界默认不绑定，通知全开，通知时长 800ms）
+// DefaultSettings 返回默认设置（开始/暂停/结束默认 Ctrl+F1/F2/F3，重置/切换本世界/切换主窗口默认不绑定，通知全开，通知时长 800ms）
 func DefaultSettings() types.Settings {
 	return types.Settings{
 		Hotkeys: map[types.HotkeyAction]types.HotkeyBinding{
@@ -48,6 +48,7 @@ func DefaultSettings() types.Settings {
 			types.HotkeyActionTimerStop:        "Ctrl+F3",
 			types.HotkeyActionTimerReset:       "",
 			types.HotkeyActionToggleWorld:      "",
+			types.HotkeyActionToggleMainWindow: "",
 		},
 		NotifyOnHotkey:       true,
 		NotifyOnTimerEnd:     true,

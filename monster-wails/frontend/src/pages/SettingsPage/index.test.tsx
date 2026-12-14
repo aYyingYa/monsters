@@ -38,7 +38,7 @@ const
     notifyOnTimerEnd: true,
     rememberCloseAction: false,
   },
-  HOTKEY_ROW_COUNT = 5,
+  HOTKEY_ROW_COUNT = 6,
   unsubscribe = (): void => {
     // 空取消订阅
   };
@@ -63,6 +63,7 @@ describe("SettingsPage 全局快捷键配置", () => {
 
     await waitFor(() => {
       expect(screen.getByText("重置计时")).toBeInTheDocument();
+      expect(screen.getByText("显示 / 隐藏主窗口")).toBeInTheDocument();
     });
     expect(screen.getAllByText("点击录制")).toHaveLength(HOTKEY_ROW_COUNT);
   });

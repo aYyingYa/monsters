@@ -176,6 +176,24 @@ func TestValidateSettings(t *testing.T) {
 			t.Errorf("切换本世界快捷键规范化 = %q，期望 Ctrl+Alt+W", validated.Hotkeys[types.HotkeyActionToggleWorld])
 		}
 	})
+	t.Run("切换主窗口动作默认不绑定且可配置", func(t *testing.T) {
+		settings := DefaultSettings()
+		if settings.Hotkeys[types.HotkeyActionToggleMainWindow] != "" {
+			t.Errorf("默认切换主窗口快捷键 = %q，期望默认不绑定", settings.Hotkeys[types.HotkeyActionToggleMainWindow])
+		}
+		settings.Hotkeys[types.HotkeyActionToggleMainWindow] = "alt+ctrl+m"
+		validated, err := ValidateSettings(settings)
+		if err != nil {
+			t.Fatalf("ValidateSettings() err = %v", err)
+		}
+		if validated.Hotkeys[types.HotkeyActionToggleMainWindow] != "Ctrl+Alt+M" {
+			t.Errorf("切换主窗口快捷键规范化 = %q，期望 Ctrl+Alt+M", validated.Hotkeys[types.HotkeyActionToggleMainWindow])
+		}
+		settings.Hotkeys[types.HotkeyActionToggleMainWindow] = "Ctrl+F1"
+		if _, err := ValidateSettings(settings); !errors.Is(err, ErrHotkeyDuplicate) {
+			t.Errorf("切换主窗口与开始同键应报重复，得到 %v", err)
+		}
+	})
 	t.Run("合法设置通过", func(t *testing.T) {
 		settings := DefaultSettings()
 		if _, err := ValidateSettings(settings); err != nil {

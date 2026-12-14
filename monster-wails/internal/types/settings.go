@@ -18,6 +18,8 @@ const (
 	HotkeyActionTimerReset HotkeyAction = "timerReset"
 	// HotkeyActionToggleWorld 切换是否在本世界
 	HotkeyActionToggleWorld HotkeyAction = "toggleWorld"
+	// HotkeyActionToggleMainWindow 切换主窗口显示/隐藏（隐藏时缩小至托盘）
+	HotkeyActionToggleMainWindow HotkeyAction = "toggleMainWindow"
 )
 
 // HotkeyBinding 快捷键绑定（空串表示未绑定）。

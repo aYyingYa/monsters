@@ -50,12 +50,16 @@ func TestApp_OnBeforeCloseBehavior(t *testing.T) {
 		app.settings = domain.DefaultSettings()
 		app.settings.CloseAction = types.CloseActionTray
 		app.settings.RememberCloseAction = true
+		app.ctx = context.Background()
 		app.stopSync = make(chan struct{})
 		if !app.onBeforeClose(context.Background()) {
 			t.Error("未接管窗口钩子且记住隐藏至托盘时应拦截关闭")
 		}
 		if !hideCalled {
 			t.Error("应调用 hideAppWindow 隐藏主窗口")
+		}
+		if !app.mainWindowHidden.Load() {
+			t.Error("隐藏至托盘后可见性标记应为 true")
 		}
 		select {
 		case <-app.stopSync:

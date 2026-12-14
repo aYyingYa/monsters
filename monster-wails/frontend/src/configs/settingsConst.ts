@@ -66,6 +66,8 @@ export const
   SETTINGS_HOTKEY_STOP_LABEL = "结束并记录",
   /** 设置页-切换是否本世界快捷键标签 */
   SETTINGS_HOTKEY_WORLD_LABEL = "切换是否本世界",
+  /** 设置页-切换主窗口显示/隐藏快捷键标签 */
+  SETTINGS_HOTKEY_TOGGLE_MAIN_LABEL = "显示 / 隐藏主窗口",
   /** 设置页-通知显示时长补充说明 */
   SETTINGS_NOTIFY_DURATION_EXTRA = "横幅自动收起时间（仅 Windows 生效），范围 100~10000ms",
   /** 设置页-通知显示时长标签 */

@@ -65,6 +65,8 @@ const (
 	messageHotkeyWorldOn = "本世界：是"
 	// messageHotkeyWorldOff 切换本世界关闭提示
 	messageHotkeyWorldOff = "本世界：否"
+	// messageHotkeyMainHidden 切换主窗口隐藏至托盘提示
+	messageHotkeyMainHidden = "主窗口已隐藏至托盘"
 	// eventWorldToggled 快捷键切换是否在本世界后推送给前端同步表单的事件名
 	eventWorldToggled = "app:world-toggled"
 	// notifyTitleTimer 计时类通知标题
@@ -117,6 +119,8 @@ type App struct {
 	forceQuit atomic.Bool
 	// macWindowHooksInstalled macOS 窗口关闭原生钩子是否已接管（接管后 OnBeforeClose 仅代表退出应用）
 	macWindowHooksInstalled bool
+	// mainWindowHidden 主窗口是否已隐藏至托盘（所有显示/隐藏路径经收口方法统一维护）
+	mainWindowHidden atomic.Bool
 	// hotkeys 全局快捷键管理器
 	hotkeys hotkey.Manager
 	// snapshotMu 表单快照互斥锁
@@ -175,7 +179,7 @@ func (a *App) focusMainWindow() {
 	if a.ctx == nil || a.floatingOnly {
 		return
 	}
-	showAppWindow(a.ctx)
+	a.showMainWindowFromTray()
 }
 
 // currentSettings 读取当前设置快照（并发安全）
@@ -219,6 +223,8 @@ func (a *App) registerHotkeys() error {
 			bindings[hotkey.ActionTimerReset] = string(binding)
 		case types.HotkeyActionToggleWorld:
 			bindings[hotkey.ActionToggleWorld] = string(binding)
+		case types.HotkeyActionToggleMainWindow:
+			bindings[hotkey.ActionToggleMainWindow] = string(binding)
 		}
 	}
 	return a.hotkeys.Register(bindings)
@@ -318,7 +324,7 @@ func (a *App) onBeforeClose(ctx context.Context) bool {
 			return false
 		}
 		logStartup("OnBeforeClose: hide main window to tray")
-		hideAppWindow(ctx)
+		a.hideMainWindowToTray()
 		return true
 	}
 	// 未记住选择：拦截关闭，通知前端弹出行为确认框
@@ -1123,6 +1129,9 @@ func (a *App) handleHotkeyAction(actionID uint32) {
 	case hotkey.ActionToggleWorld:
 		// 切换是否在本世界：翻转表单快照并推送事件让前端同步开关
 		a.toggleWorldBySnapshot()
+	case hotkey.ActionToggleMainWindow:
+		// 切换主窗口显示/隐藏：隐藏至托盘（浮窗、计时与快捷键继续运行），显示时还原置前
+		a.toggleMainWindow()
 	}
 }
 

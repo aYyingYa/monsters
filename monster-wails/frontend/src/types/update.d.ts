@@ -10,7 +10,7 @@ export interface UpdateInfo {
   latestVersion: string;
   /** Release 标题 */
   releaseName: string;
-  /** Release 更新日志（纯文本展示） */
+  /** 当前版本到目标版本之间的累计更新日志（Markdown） */
   releaseNotes: string;
   /** 发布时间 */
   publishedAt: string;

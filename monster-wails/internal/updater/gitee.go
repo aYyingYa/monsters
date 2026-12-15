@@ -157,6 +157,7 @@ func Check(ctx context.Context, client *http.Client, owner, repo, currentVersion
 	if !info.HasUpdate {
 		return info, nil
 	}
+	info.ReleaseNotes = fetchUpgradeNotes(ctx, client, owner, repo, currentVersion, *rel)
 	assetName := AssetNameForPlatform(goos, goarch)
 	for _, asset := range rel.Assets {
 		switch asset.Name {

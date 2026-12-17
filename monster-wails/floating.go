@@ -141,6 +141,8 @@ func (a *App) persistTimerState() {
 	if a.floatingOnly {
 		return
 	}
+	a.persistTimerMu.Lock()
+	defer a.persistTimerMu.Unlock()
 	state := types.TimerRuntimeState{
 		TimerState:  a.timer.State(),
 		HeartbeatAt: time.Now().UnixMilli(),

@@ -54,21 +54,27 @@ func (t *Timer) Start() types.TimerState {
 	return t.snapshotLocked(now)
 }
 
-// Pause 暂停计时（保留已运行时长）
+// Pause 暂停计时（保留已运行时长；仅运行中生效，重复调用幂等）
 func (t *Timer) Pause() types.TimerState {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	now := time.Now()
+	if t.mode != types.TimerModeRunning {
+		return t.snapshotLocked(now)
+	}
 	t.elapsedMs = t.elapsedLocked(now)
 	t.mode = types.TimerModePaused
 	return t.snapshotLocked(now)
 }
 
-// Resume 继续计时（在暂停值基础上累加）
+// Resume 继续计时（在暂停值基础上累加；仅暂停中生效，避免运行中重复调用回退起始时刻）
 func (t *Timer) Resume() types.TimerState {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	now := time.Now()
+	if t.mode != types.TimerModePaused {
+		return t.snapshotLocked(now)
+	}
 	t.startTime = now.Add(-time.Duration(t.elapsedMs) * time.Millisecond)
 	t.mode = types.TimerModeRunning
 	return t.snapshotLocked(now)

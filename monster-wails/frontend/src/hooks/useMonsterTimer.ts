@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   timerGetState,
   timerPause,
@@ -47,21 +47,33 @@ interface UseMonsterTimerResult {
 
 // #region 常量与 Hook 实现
 const
+  /** 请求序号步长 */
+  SEQ_INCREMENT = 1,
   /** 空清理函数：非运行状态无需启动插值定时器 */
   noopCleanup = (): void => {
     // 非运行状态无需清理
   },
   /**
-   * 计算显示毫秒数：运行中 = 快照值 + 本地滴答偏移（快照后经过的时间），其余状态直接用快照值
+   * 分配下一个异步请求序号
+   * @param seqRef 请求序号引用
+   * @returns 新请求序号
+   */
+  allocateRequestSeq = (seqRef: { current: number }): number => {
+    const nextSeq = seqRef.current + SEQ_INCREMENT;
+    seqRef.current = nextSeq;
+    return nextSeq;
+  },
+  /**
+   * 计算显示毫秒数：运行中 = 快照值 + 本地滴答偏移（快照后经过的时间），其余状态直接用快照值（负值兜底为零）
    * @param state 计时器状态快照
    * @param nowMs 本地滴答时刻
    * @returns 显示毫秒数
    */
   resolveDisplayElapsed = (state: TimerState, nowMs: number): number => {
     if (state.mode === "running") {
-      return state.elapsedMs + Math.max(ZERO, nowMs - state.snapshotAt);
+      return Math.max(ZERO, state.elapsedMs + Math.max(ZERO, nowMs - state.snapshotAt));
     }
-    return state.elapsedMs;
+    return Math.max(ZERO, state.elapsedMs);
   },
   /**
    * 怪物计时器钩子（状态机在 Go 侧，本 Hook 按快照插值出显示毫秒数）
@@ -70,6 +82,8 @@ const
   useMonsterTimer = (): UseMonsterTimerResult => {
     // #region 状态与控制函数
     const
+      // 异步请求序号：仅最后发起的请求允许写入状态，避免慢轮询旧快照覆盖暂停/继续等新状态
+      latestRequestSeqRef = useRef(ZERO),
       [timerState, setTimerState] = useState<TimerState>({
         elapsedMs: ZERO,
         mode: "idle",
@@ -78,34 +92,46 @@ const
       // 本地滴答时刻：仅在运行中由定时器回调刷新，避免在 effect 体内同步 setState
       [now, setNow] = useState(() => Date.now()),
       /**
+       * 执行计时控制动作并丢弃过期响应
+       * @param action Go 侧计时控制桥接调用
+       */
+      runTimerAction = async (action: () => Promise<TimerState>): Promise<void> => {
+        const
+          requestSeq = allocateRequestSeq(latestRequestSeqRef),
+          next = await action();
+        if (latestRequestSeqRef.current === requestSeq) {
+          setTimerState(next);
+        }
+      },
+      /**
        * 开始计时
        */
       startTimer = async (): Promise<void> => {
-        setTimerState(await timerStart());
+        await runTimerAction(timerStart);
       },
       /**
        * 暂停计时
        */
       pauseTimer = async (): Promise<void> => {
-        setTimerState(await timerPause());
+        await runTimerAction(timerPause);
       },
       /**
        * 继续计时
        */
       resumeTimer = async (): Promise<void> => {
-        setTimerState(await timerResume());
+        await runTimerAction(timerResume);
       },
       /**
        * 重置计时器
        */
       resetTimer = async (): Promise<void> => {
-        setTimerState(await timerReset());
+        await runTimerAction(timerReset);
       },
       /**
        * 从 Go 侧刷新计时器状态
        */
       refreshTimerState = async (): Promise<void> => {
-        setTimerState(await timerGetState());
+        await runTimerAction(timerGetState);
       },
       // 显示毫秒数（运行中按本地滴答插值）
       elapsedMs = resolveDisplayElapsed(timerState, now);
@@ -116,9 +142,10 @@ const
       let cancelled = false;
       const
         syncFromGo = (): void => {
+          const requestSeq = allocateRequestSeq(latestRequestSeqRef);
           timerGetState()
             .then((next) => {
-              if (cancelled) {
+              if (cancelled || latestRequestSeqRef.current !== requestSeq) {
                 return;
               }
               setTimerState((prev) => {

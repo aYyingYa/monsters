@@ -101,6 +101,8 @@ type App struct {
 	store *storage.Store
 	// timer 击杀计时器（Go 侧为唯一事实源）
 	timer *domain.Timer
+	// persistTimerMu 计时快照落盘互斥锁（串行化读快照与写盘，避免旧快照覆盖新状态）
+	persistTimerMu sync.Mutex
 	// settingsMu 设置读写互斥锁
 	settingsMu sync.RWMutex
 	// settings 应用设置（内存缓存，随保存更新）

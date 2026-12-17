@@ -82,4 +82,22 @@ func TestTimer_ResetStopsAndClearsElapsed(t *testing.T) {
 	})
 }
 
+func TestTimer_InvalidTransitionGuard(t *testing.T) {
+	t.Run("运行中重复继续不回退起始时刻", func(t *testing.T) {
+		timer := NewTimer()
+		timer.Start()
+		time.Sleep(timerTestSleep)
+		resumed := timer.Resume()
+		if resumed.Mode != types.TimerModeRunning || resumed.ElapsedMs < timerTestSleep.Milliseconds() {
+			t.Errorf("运行中重复 Resume 不应重置进度，得到 %+v", resumed)
+		}
+	})
+	t.Run("空闲状态暂停不进入暂停态", func(t *testing.T) {
+		timer := NewTimer()
+		if state := timer.Pause(); state.Mode != types.TimerModeIdle || state.ElapsedMs != 0 {
+			t.Errorf("空闲状态 Pause 应保持 idle 且 0ms，得到 %+v", state)
+		}
+	})
+}
+
 // #endregion

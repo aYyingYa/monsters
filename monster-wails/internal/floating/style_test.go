@@ -40,7 +40,7 @@ func TestToToolWindowExStyle(t *testing.T) {
 	}
 }
 
-// TestClickThroughExStyle 表驱动验证穿透开关、分层残留清理与无关扩展样式位保留
+// TestClickThroughExStyle 表驱动验证穿透开关同时切换分层与穿透两位、关闭彻底清除并保留无关扩展位
 func TestClickThroughExStyle(t *testing.T) {
 	baseExStyle := wsExToolWindow | wsExNoRedirectionBitmap
 	pollutedExStyle := baseExStyle | wsExLayered | wsExTransparent
@@ -51,28 +51,40 @@ func TestClickThroughExStyle(t *testing.T) {
 		wantStyle uintptr
 	}{
 		{
-			name:      "干净样式开启穿透",
+			name:      "干净样式开启穿透必须同时带分层与穿透位",
 			exStyle:   baseExStyle,
 			enabled:   true,
-			wantStyle: baseExStyle | wsExTransparent,
+			wantStyle: baseExStyle | wsExTransparent | wsExLayered,
 		},
 		{
-			name:      "干净样式关闭穿透",
+			name:      "干净样式关闭穿透保持两位清零",
 			exStyle:   baseExStyle,
 			enabled:   false,
 			wantStyle: baseExStyle,
 		},
 		{
-			name:      "历史分层残留开启穿透",
+			name:      "历史分层残留开启穿透保持双位",
 			exStyle:   pollutedExStyle,
 			enabled:   true,
-			wantStyle: baseExStyle | wsExTransparent,
+			wantStyle: baseExStyle | wsExTransparent | wsExLayered,
 		},
 		{
-			name:      "历史分层残留关闭穿透",
+			name:      "历史分层残留关闭穿透同时清掉分层位",
 			exStyle:   pollutedExStyle,
 			enabled:   false,
 			wantStyle: baseExStyle,
+		},
+		{
+			name:      "v1.7.2到v1.8.1遗留仅穿透无分层开启后补齐分层位",
+			exStyle:   baseExStyle | wsExTransparent,
+			enabled:   true,
+			wantStyle: baseExStyle | wsExTransparent | wsExLayered,
+		},
+		{
+			name:      "仅分层无穿透开启穿透补齐穿透位",
+			exStyle:   baseExStyle | wsExLayered,
+			enabled:   true,
+			wantStyle: baseExStyle | wsExTransparent | wsExLayered,
 		},
 		{
 			name:      "非工具窗且带AppWindow关闭穿透",

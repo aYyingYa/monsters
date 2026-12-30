@@ -222,6 +222,23 @@ func TestWatchCaptureMirrorStopsOnSignal(t *testing.T) {
 	}
 }
 
+// TestSetFloatingClickThroughInMirrorSkipsNativeStyle 验证镜像进程保存穿透设置但绝不调用原生穿透样式（避免污染 WGC 样式）
+func TestSetFloatingClickThroughInMirrorSkipsNativeStyle(t *testing.T) {
+	app := newTestApp(t)
+	app.floatingOnly = true
+	app.captureMirror = true
+	app.settings = domain.DefaultSettings()
+
+	updated, err := app.SetFloatingClickThrough(true)
+	if err != nil || !updated.FloatingClickThrough {
+		t.Fatalf("镜像进程保存穿透设置应成功落盘且不触发原生样式调用: (%+v, %v)", updated, err)
+	}
+	stored, loadErr := app.store.LoadSettings()
+	if loadErr != nil || stored == nil || !stored.FloatingClickThrough {
+		t.Errorf("磁盘穿透设置未持久化为 true: (%+v, %v)", stored, loadErr)
+	}
+}
+
 // #endregion
 
 // #region 采集镜像绿幕底色设置与 LCD 抗锯齿参数测试

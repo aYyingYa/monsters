@@ -2,6 +2,13 @@
 
 本文件记录 Monster 怪物计数器桌面版的版本变更历史，版本号遵循语义化版本规范（`feat` 升 minor、`fix` 升 patch）。
 
+## [1.8.5] - 2026-12-30
+
+### 修复
+- 修复 `v1.7.2` 起原浮窗「鼠标穿透」开关失效（开启后鼠标仍被浮窗拦截）的问题：根因为 `v1.7.2` 为规避 WGC 主动清除了 `WS_EX_LAYERED`、只保留 `WS_EX_TRANSPARENT`，而 Windows 鼠标穿透必须由分层窗口同时带 `WS_EX_TRANSPARENT` 才忽略命中形状（微软 `Window Features` 规定，且 WebView2 `Chrome_WidgetWin_*` 子窗口优先接收输入），单独的 `WS_EX_TRANSPARENT` 只是兄弟窗口绘制顺序标志。
+- 恢复原浮窗与 Electron `SetIgnoreMouseEvents` 一致的双位语义：开启穿透同时设置 `WS_EX_LAYERED | WS_EX_TRANSPARENT`，关闭穿透同时清除两位恢复非分层 DirectComposition 透明路径；不调用 `SetLayeredWindowAttributes`，避免切换为传统分层位图重定向破坏 WebView2 逐像素透明；保留 `SetWindowPos` 刷新与两位回读校验，看门狗失败自动重试。
+- 采集职责彻底分离：开启穿透的原浮窗自身带 `LAYERED`，不再作为 WGC 句柄采集目标（外部采集请继续选用独立的「（采集镜像）」窗口）；镜像进程 `SetFloatingClickThrough` 跳过原生穿透样式调用，镜像自身样式函数保持强制清除 `WS_EX_LAYERED`，确保穿透开关绝不污染镜像窗的 WGC 句柄采集。补充双位表驱动与镜像隔离回归测试、设置页说明文案。
+
 ## [1.8.4] - 2026-12-30
 
 ### 修复

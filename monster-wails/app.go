@@ -1219,7 +1219,7 @@ func (a *App) SetFloatingMode(enabled bool) (string, error) {
 	return messageFloatingEnabled, nil
 }
 
-// SetFloatingClickThrough 设置浮窗鼠标穿透（浮窗进程看门狗检测设置变更后原生生效）
+// SetFloatingClickThrough 设置桌面原浮窗鼠标穿透（浮窗进程看门狗检测设置变更后原生生效；镜像进程跳过穿透避免分层样式污染 WGC 采集）
 func (a *App) SetFloatingClickThrough(enabled bool) (types.Settings, error) {
 	a.syncFloatingPositionFromDisk()
 	a.settingsMu.Lock()
@@ -1229,7 +1229,7 @@ func (a *App) SetFloatingClickThrough(enabled bool) (types.Settings, error) {
 	if err := a.store.SaveSettings(next); err != nil {
 		return types.Settings{}, err
 	}
-	if a.floatingOnly {
+	if a.floatingOnly && !a.captureMirror {
 		if err := floating.SetClickThrough(enabled); err != nil {
 			return types.Settings{}, err
 		}

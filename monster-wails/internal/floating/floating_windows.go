@@ -130,11 +130,12 @@ func findFloatingWindowHandle() (uintptr, error) {
 	return 0, errors.New("未找到浮窗窗口句柄")
 }
 
-// SetClickThrough 设置浮窗鼠标穿透（仅切换 WS_EX_TRANSPARENT 并清理残留的 WS_EX_LAYERED，写入后回读校验）。
-// 不主动加 WS_EX_LAYERED：微软要求动态添加分层样式后必须调 SetLayeredWindowAttributes 或
-// UpdateLayeredWindow 初始化分层状态，未初始化叠加 WS_EX_NOREDIRECTIONBITMAP 会导致 WGC
-// CreateForWindow 报 E_INVALIDARG(0x80070057) 无法按窗口句柄采集浮窗。
-// 原生写入或回读校验失败时返回错误，供看门狗下一拍重试。
+// SetClickThrough 设置桌面浮窗鼠标穿透（与 Electron SetIgnoreMouseEvents 同款 Win32 语义，写入后回读校验）。
+// 开启时同时设置 WS_EX_LAYERED | WS_EX_TRANSPARENT（微软 Window Features 规定分层窗带 TRANSPARENT 位才忽略形状与鼠标命中，
+// 单独 WS_EX_TRANSPARENT 不能跳过 WebView2 子窗口鼠标命中）；关闭时同时清除 WS_EX_TRANSPARENT 与 WS_EX_LAYERED。
+// 不调 SetLayeredWindowAttributes，避免把 DirectComposition 切为传统分层位图重定向破坏逐像素透明。
+// 注意：开启穿透的原浮窗自身带 LAYERED，不再作为 WGC 句柄采集目标（外部采集请用独立的采集镜像窗）。
+// 原生写入、刷新或回读校验失败时返回错误，供看门狗下一拍重试。
 func SetClickThrough(enabled bool) error {
 	hwnd, err := findFloatingWindowHandle()
 	if err != nil {

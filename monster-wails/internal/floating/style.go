@@ -29,7 +29,7 @@ const (
 	wsExAppWindow uintptr = 0x00040000
 	// wsExTransparent 扩展穿透标志（用于切换浮窗是否忽略鼠标事件）
 	wsExTransparent uintptr = 0x00000020
-	// wsExLayered 分层窗口样式（本包不再主动添加，仅保留常量用于清理历史残留的样式位）
+	// wsExLayered 分层窗口样式（桌面原浮窗鼠标穿透必须的分层位；采集镜像窗强制清除该位）
 	wsExLayered uintptr = 0x00080000
 	// clickThroughStyleMask SetClickThrough 写入后需要回读校验的穿透与分层样式掩码
 	clickThroughStyleMask = wsExTransparent | wsExLayered
@@ -47,15 +47,14 @@ func toToolWindowExStyle(style uintptr) uintptr {
 	return (style | wsExToolWindow) &^ wsExAppWindow
 }
 
-// clickThroughExStyle 计算浮窗鼠标穿透开关对应的扩展样式（纯函数）。
-// 只切换 WS_EX_TRANSPARENT，并主动清除残留的 WS_EX_LAYERED（含历史版本已写入未清理的情况），
-// 保留 WS_EX_NOREDIRECTIONBITMAP 的 DirectComposition 透明合成路径，避免分层状态破坏 WGC 句柄采集。
+// clickThroughExStyle 计算浮窗鼠标穿透开关对应的扩展样式（纯函数，与 Electron SetIgnoreMouseEvents 一致）。
+// 开启时同时设置 WS_EX_LAYERED | WS_EX_TRANSPARENT：微软规定分层窗带 WS_EX_TRANSPARENT 才忽略形状穿透鼠标命中，
+// 单独 WS_EX_TRANSPARENT 不能跳过 WebView2 子窗口输入；关闭时同时清除两位恢复纯 DirectComposition 非分层路径。
+// 穿透只作用于桌面原浮窗，采集镜像窗有独立样式函数且强制清除 WS_EX_LAYERED，不受影响。
 func clickThroughExStyle(exStyle uintptr, enabled bool) uintptr {
-	nextExStyle := toToolWindowExStyle(exStyle) &^ wsExLayered
+	nextExStyle := toToolWindowExStyle(exStyle) &^ (wsExTransparent | wsExLayered)
 	if enabled {
-		nextExStyle |= wsExTransparent
-	} else {
-		nextExStyle &^= wsExTransparent
+		nextExStyle |= wsExTransparent | wsExLayered
 	}
 	return nextExStyle
 }

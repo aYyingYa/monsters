@@ -49,7 +49,7 @@ export const
   /** 设置页-浮窗鼠标穿透开关标签 */
   SETTINGS_FLOATING_CLICK_THROUGH_LABEL = "鼠标穿透",
   /** 设置页-浮窗模式补充说明 */
-  SETTINGS_FLOATING_EXTRA = "开启后显示独立置顶小窗（不重启主程序），可按住左键拖动；穿透开启后浮窗不拦截鼠标",
+  SETTINGS_FLOATING_EXTRA = "开启后显示独立置顶小窗（不重启主程序），可按住左键拖动；穿透开启后原浮窗不拦截鼠标（穿透态原浮窗含分层样式不宜句柄采集，外部采集请用「采集镜像窗」）",
   /** 设置页-浮窗模式开关标签 */
   SETTINGS_FLOATING_LABEL = "浮窗模式",
   /** 设置页-浮窗位置重置成功提示 */

@@ -2,6 +2,12 @@
 
 本文件记录 Monster 怪物计数器桌面版的版本变更历史，版本号遵循语义化版本规范（`feat` 升 minor、`fix` 升 patch）。
 
+## [1.8.6] - 2026-12-30
+
+### 修复
+- 根治采集镜像绿幕抠图仍残留青/黄子像素彩边的问题：`v1.8.4` 将 `opacity: 0.999` 放在带实色背景的 `body`（且 `#root` 同样被刷实色背景）上，层被 Chromium 判定为不透明层（Blink `kNotOpaqueForTextAndLCDText` 规则），ClearType LCD 抗锯齿未关闭；GameCast 绿幕反解公式对青 `(0,255,255)` / 黄 `(255,255,0)` 像素算出 `rawAlpha=1` 当实心文字保留。现实色背景（`#12141a` 或 `#00ff00`）只放在 `body`，把 `background: transparent; opacity: 0.999; transform: translateZ(0);` 放在包裹全部文字的 `#root` 上形成真正的带 alpha 非不透明合成层强制关闭 ClearType 切灰度抗锯齿；`0.999` 下纯白、纯黑、纯绿在 8-bit 下精确不偏移，边缘可由现有绿幕反解干净还原。同步更新 `.mjs` CSS 契约测试。
+- 修复会话租约期间镜像窗挂在任务栏并显示缩略图的问题：`v1.8.2` 会话租约为防切换 `TOOLWINDOW` 触发 WGC `Closed` 自激闪烁，在采集期间保持不挂 `TOOLWINDOW`（位置在 `(-10000,-10000)` 屏幕外）。现保留租约期窗口样式与位置不动，改用 COM `ITaskbarList::DeleteTab`（首次立即、之后每约 200ms）仅让 Shell 删除任务栏按钮——不改 `GWL_EXSTYLE`、不调 `SetWindowPos`，不触发 WGC `Closed`；任务栏按钮与悬停缩略图消除，停止采集后恢复 `TOOLWINDOW` 从 Alt+Tab 消失（受 WGC 硬约束，正在采集期间 Alt+Tab 列表仍有一个屏幕外条目，选中也不弹画面）。补充纯决策单测，看门狗 `LockOSThread` 保证 COM 同线程初始化与释放配对。
+
 ## [1.8.5] - 2026-12-30
 
 ### 修复

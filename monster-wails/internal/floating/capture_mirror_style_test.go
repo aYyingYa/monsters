@@ -82,6 +82,16 @@ func TestCaptureMirrorGateEventNames(t *testing.T) {
 	}
 }
 
+// TestShouldInvokeTaskbarDelete 验证任务栏抑制首次立即执行、后续每 2 拍一次且非法计数不执行
+func TestShouldInvokeTaskbarDelete(t *testing.T) {
+	if shouldInvokeTaskbarDelete(0) {
+		t.Error("计数 0 不应执行 DeleteTab")
+	}
+	if !shouldInvokeTaskbarDelete(1) || shouldInvokeTaskbarDelete(2) || !shouldInvokeTaskbarDelete(3) {
+		t.Error("应从第 1 次起奇数次执行（首次立即、后续约 200ms 一次）")
+	}
+}
+
 // TestDecideCaptureMirrorGateOpen 验证会话租约优先、崩溃遗弃立即收门与旧客户端 3s 兜底三类分支
 func TestDecideCaptureMirrorGateOpen(t *testing.T) {
 	const maxLegacy = 3 * time.Second

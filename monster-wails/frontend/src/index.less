@@ -20,22 +20,21 @@ body.floating-mode #root {
   background: transparent;
 }
 
-// 采集镜像窗口：完整保留原浮窗组件排版与文字样式，仅把透明背景替换为固定深色面板底以保证 WGC 句柄可抓
-body.floating-capture-mirror,
-body.floating-capture-mirror #root {
+// 采集镜像窗口：实色背景只放在 body 上，#root 保持透明背景以确保子层被识别为非不透明渲染层
+body.floating-capture-mirror {
   background: #12141a;
 }
 
 // 采集镜像绿幕模式：纯绿 #00FF00 键色底供 GameCast 绿幕精细抠图（置于深底规则之后保证覆盖生效）
-body.floating-capture-mirror-green,
-body.floating-capture-mirror-green #root {
+body.floating-capture-mirror-green {
   background: #00ff00;
 }
 
-// 关闭采集镜像文字 ClearType 彩边：强制非不透明离屏合成层渲染文字，Skia 对带 alpha 通道的离屏层关闭 LCD 子像素抗锯齿改用灰度抗锯齿
-// 不用 WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS 环境变量（go-webview2 preventEnvAndRegistryOverrides 会覆写抹掉外部传入参数）；
-// opacity 0.999 的透明度损失小于半量化阈值 0.5/255，纯绿底与纯白/纯黑文字在 8-bit 下四舍五入后色值保持不变
-body.floating-capture-mirror {
+// 去 ClearType 彩边关键：#root 必须 background: transparent 且 opacity<1，成为带 alpha 的非不透明合成层，
+// Chromium/Skia 才会关闭 LCD 子像素抗锯齿改用灰度（1.8.4 把 opacity 放在实色 body 上导致层仍 opaque，LCD 未关）；
+// 0.999 透明度损失小于半量化阈值 0.5/255，纯白文字、纯黑描边与纯绿底在 8-bit 下四舍五入后通道值保持不变
+body.floating-capture-mirror #root {
+  background: transparent;
   opacity: 0.999;
   transform: translateZ(0);
 }

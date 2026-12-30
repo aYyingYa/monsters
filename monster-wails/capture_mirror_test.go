@@ -151,7 +151,7 @@ func TestStartStopCaptureMirrorWindowGuard(t *testing.T) {
 
 // TestCaptureMirrorGrayscaleLayerOpacityKeepsGreenPure 验证去 ClearType 合成层透明度 0.999 经 8-bit 四舍五入后纯色底不偏移
 func TestCaptureMirrorGrayscaleLayerOpacityKeepsGreenPure(t *testing.T) {
-	// 与 index.less 中 body.floating-capture-mirror 的 opacity 值保持一致（半量化阈值 0.5/255 以内不改变 8-bit 色值）
+	// 与 index.less 中 body.floating-capture-mirror #root 的 opacity 值保持一致（半量化阈值 0.5/255 以内不改变 8-bit 色值）
 	const layerOpacity = 0.999
 	const halfQuantumThreshold = 0.5 / 255.0
 	if 1.0-layerOpacity >= halfQuantumThreshold {

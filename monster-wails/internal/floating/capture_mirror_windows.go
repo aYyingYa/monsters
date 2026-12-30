@@ -53,6 +53,12 @@ type CaptureMirrorGate struct {
 	leaseMutex uintptr
 	// openedAt 旧版无租约 Open 放行计时起点（持有会话租约时恒为零值）
 	openedAt time.Time
+	// taskbarObj 缓存的 ITaskbarList COM 接口指针（仅在看门狗锁定 OS 线程上访问）
+	taskbarObj unsafe.Pointer
+	// comInitialized 当前线程是否已由本结构体成功调用 CoInitializeEx（退出需配对 CoUninitialize）
+	comInitialized bool
+	// suppressCalls DeleteTab 抑制调用计数（控制首次立即与后续每 200ms 节奏）
+	suppressCalls uint64
 }
 
 // #endregion
@@ -200,11 +206,12 @@ func (g *CaptureMirrorGate) ResolveOpenState(maxLegacyOpenDuration time.Duration
 	return gateOpen, forceCloseOpen
 }
 
-// Close 关闭门控事件与租约互斥体句柄并清零（幂等，可安全重复调用）
+// Close 释放任务栏 COM 引用与事件/租约句柄并清零（幂等；须与 SuppressTaskbarButton 在同一锁定 OS 线程调用）
 func (g *CaptureMirrorGate) Close() {
 	if g == nil {
 		return
 	}
+	g.releaseTaskbarList()
 	if g.openEvent != 0 {
 		_, _, _ = procCloseHandle.Call(g.openEvent)
 		g.openEvent = 0

@@ -33,6 +33,11 @@ func (g *CaptureMirrorGate) ResolveOpenState(maxLegacyOpenDuration time.Duration
 	return false, false
 }
 
+// SuppressTaskbarButton 非 Windows 平台空实现
+func (g *CaptureMirrorGate) SuppressTaskbarButton() error {
+	return nil
+}
+
 // Close 非 Windows 平台空实现
 func (g *CaptureMirrorGate) Close() {}
 

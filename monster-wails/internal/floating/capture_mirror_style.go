@@ -56,4 +56,10 @@ func captureMirrorGateLeaseMutexName(hwnd uintptr) string {
 	return captureMirrorGateLeaseMutexPrefix + strconv.FormatUint(uint64(hwnd), 16)
 }
 
+// shouldInvokeTaskbarDelete 决定第 N 次抑制调用（从 1 开始）是否真正执行 COM DeleteTab：
+// 第 1 次立即执行，之后每隔 1 次执行一次（100ms 看门狗节拍下约 200ms 一次）
+func shouldInvokeTaskbarDelete(callCount uint64) bool {
+	return callCount > 0 && callCount%2 == 1
+}
+
 // #endregion

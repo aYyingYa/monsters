@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	goruntime "runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -419,9 +420,13 @@ func (a *App) startCaptureMirrorServices(ctx context.Context) {
 // watchCaptureMirror 采集镜像单写者看门狗：独占镜像样式与位置写入（稳态隐藏、会话租约/门开期间放行 WGC），
 // 并以 500ms 节奏守护父进程存活、主进程心跳与绿幕底色设置同步（超时退出避免孤儿离屏窗口）。
 func (a *App) watchCaptureMirror(ctx context.Context) {
+	// 锁定看门狗 OS 线程：租约互斥体探测与 COM ITaskbarList STA 调用必须在同一 OS 线程完成
+	goruntime.LockOSThread()
+	defer goruntime.UnlockOSThread()
 	ticker := time.NewTicker(captureMirrorWatchInterval)
 	defer ticker.Stop()
 	var gate *floating.CaptureMirrorGate
+	// 后注册的 defer 先执行：先释放 COM/事件句柄（同一线程 CoUninitialize），再解锁 OS 线程
 	defer func() { gate.Close() }()
 	parentPID := parentProcessID(os.Args[1:])
 	lastGreenScreen := a.mirrorGreenScreen.Load()
@@ -469,6 +474,10 @@ func (a *App) watchCaptureMirror(ctx context.Context) {
 				// 仅在放行样式写入且回读确认 TOOLWINDOW 已清除后才应答，确保 GameCast 建项瞬间样式已就绪
 				if cfgErr == nil {
 					gate.AckOpen()
+				}
+				// 租约期不改窗口样式避免触发 WGC Closed；用 DeleteTab 仅摘除任务栏按钮消除任务栏图标与缩略图
+				if taskErr := gate.SuppressTaskbarButton(); taskErr != nil && tickCount%50 == 0 {
+					logStartup("watchCaptureMirror DeleteTab err: %v", taskErr)
 				}
 			} else {
 				gate.ResetAck()

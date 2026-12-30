@@ -65,7 +65,7 @@ func parentProcessID(args []string) int {
 	return 0
 }
 
-// startMainServices 主进程启动：写入初始计时快照与心跳，并按设置恢复浮窗
+// startMainServices 主进程启动：写入初始计时快照与心跳，并按设置恢复浮窗与采集镜像窗
 func (a *App) startMainServices() {
 	a.persistTimerState()
 	a.startTray()
@@ -74,6 +74,20 @@ func (a *App) startMainServices() {
 		time.AfterFunc(floatingStartupDelay, func() {
 			if err := a.startFloatingWindow(); err != nil {
 				println("恢复浮窗失败:", err.Error())
+			}
+		})
+	}
+	if a.currentSettings().FloatingCaptureMirror {
+		time.AfterFunc(floatingStartupDelay, func() {
+			// 主进程已关闭时不允许延迟任务再拉起子进程
+			select {
+			case <-a.stopSync:
+				return
+			default:
+			}
+			if err := startCaptureMirrorWindowFn(a); err != nil {
+				logStartup("restore capture mirror err: %v", err)
+				println("恢复采集镜像窗失败:", err.Error())
 			}
 		})
 	}
@@ -120,7 +134,7 @@ func (a *App) stopFloatingWindow() {
 	a.floatingCmd = nil
 }
 
-// stopServices 停止心跳与浮窗子进程（主进程关闭前调用）
+// stopServices 停止心跳、浮窗子进程与采集镜像子进程（主进程关闭前调用）
 func (a *App) stopServices() {
 	a.stopOnce.Do(func() {
 		if a.stopSync != nil {
@@ -129,6 +143,7 @@ func (a *App) stopServices() {
 	})
 	if !a.floatingOnly {
 		a.stopFloatingWindow()
+		a.stopCaptureMirrorWindow()
 	}
 }
 
@@ -258,6 +273,152 @@ func (a *App) watchMainProcess(ctx context.Context, lastResetAt int64, lastClick
 				} else {
 					lastClickThrough = next.FloatingClickThrough
 				}
+			}
+		}
+	}
+}
+
+// #endregion
+
+// #region 采集镜像子进程
+
+const (
+	// captureMirrorArg 采集镜像子进程启动参数
+	captureMirrorArg = "--capture-mirror"
+	// captureMirrorWindowTitle 采集镜像窗口标题（固定后缀供 GameCast 精确匹配）
+	captureMirrorWindowTitle = windowTitle + "（采集镜像）"
+	// captureMirrorInstanceID 采集镜像子进程单实例标识（与原浮窗、主进程互不冲突）
+	captureMirrorInstanceID = "com.wails.monster-wails.capture-mirror"
+	// captureMirrorRetryDelay 采集镜像原生样式与离屏位置首次应用失败后的重试延迟
+	captureMirrorRetryDelay = 300 * time.Millisecond
+)
+
+var (
+	// startCaptureMirrorWindowFn 拉起采集镜像子进程方法（包级变量便于单测替换，禁止单测真拉起窗口进程）
+	startCaptureMirrorWindowFn = (*App).startCaptureMirrorWindow
+	// stopCaptureMirrorWindowFn 关闭采集镜像子进程方法（包级变量便于单测替换）
+	stopCaptureMirrorWindowFn = (*App).stopCaptureMirrorWindow
+)
+
+// isCaptureMirrorProcess 判断当前进程是否为采集镜像子进程
+func isCaptureMirrorProcess() bool {
+	for _, arg := range os.Args[1:] {
+		if arg == captureMirrorArg {
+			return true
+		}
+	}
+	return false
+}
+
+// startCaptureMirrorWindow 拉起采集镜像子进程（幂等：已在运行时不重复拉起）
+func (a *App) startCaptureMirrorWindow() error {
+	a.mirrorMu.Lock()
+	defer a.mirrorMu.Unlock()
+	if a.mirrorCmd != nil {
+		return nil
+	}
+	executable, err := os.Executable()
+	if err != nil {
+		return errFloatingUnavailable
+	}
+	cmd := exec.Command(executable, captureMirrorArg, fmt.Sprintf("%s%d", floatingParentPidArg, os.Getpid()))
+	if err := cmd.Start(); err != nil {
+		logStartup("startCaptureMirrorWindow err: %v", err)
+		return err
+	}
+	logStartup("startCaptureMirrorWindow ok (pid=%d)", cmd.Process.Pid)
+	a.mirrorCmd = cmd
+	// 子进程退出后回收句柄并清空引用，允许再次开启
+	go func() {
+		_ = cmd.Wait()
+		a.mirrorMu.Lock()
+		if a.mirrorCmd == cmd {
+			a.mirrorCmd = nil
+		}
+		a.mirrorMu.Unlock()
+	}()
+	return nil
+}
+
+// stopCaptureMirrorWindow 关闭采集镜像子进程（未运行时为空操作）
+func (a *App) stopCaptureMirrorWindow() {
+	a.mirrorMu.Lock()
+	defer a.mirrorMu.Unlock()
+	if a.mirrorCmd == nil || a.mirrorCmd.Process == nil {
+		return
+	}
+	_ = a.mirrorCmd.Process.Kill()
+	a.mirrorCmd = nil
+}
+
+// SetFloatingCaptureMirror 设置是否生成采集专用离屏镜像窗口（主进程立即拉起或关闭，失败保持原设置）
+func (a *App) SetFloatingCaptureMirror(enabled bool) (types.Settings, error) {
+	a.syncFloatingPositionFromDisk()
+	a.settingsMu.Lock()
+	previous := a.settings
+	a.settings.FloatingCaptureMirror = enabled
+	next := a.settings
+	a.settingsMu.Unlock()
+	if err := a.store.SaveSettings(next); err != nil {
+		a.settingsMu.Lock()
+		a.settings = previous
+		a.settingsMu.Unlock()
+		return types.Settings{}, err
+	}
+	if !a.floatingOnly {
+		if enabled {
+			if err := startCaptureMirrorWindowFn(a); err != nil {
+				// 拉起失败回滚内存与磁盘设置，避免设置页显示已开启但实际无镜像窗口
+				a.settingsMu.Lock()
+				a.settings = previous
+				a.settingsMu.Unlock()
+				_ = a.store.SaveSettings(previous)
+				return types.Settings{}, err
+			}
+		} else {
+			stopCaptureMirrorWindowFn(a)
+		}
+	}
+	return next, nil
+}
+
+// startCaptureMirrorServices 采集镜像子进程启动：应用普通非透明窗口样式并移至离屏，启动看门狗（不置顶、不居中、不恢复位置）
+func (a *App) startCaptureMirrorServices(ctx context.Context) {
+	if err := floating.ConfigureCaptureMirrorWindow(); err != nil {
+		logStartup("ConfigureCaptureMirrorWindow initial err: %v", err)
+		time.AfterFunc(captureMirrorRetryDelay, func() {
+			if retryErr := floating.ConfigureCaptureMirrorWindow(); retryErr != nil {
+				logStartup("ConfigureCaptureMirrorWindow retry err: %v", retryErr)
+			}
+		})
+	}
+	go a.watchCaptureMirror(ctx)
+	logStartup("startCaptureMirrorServices done")
+}
+
+// watchCaptureMirror 采集镜像看门狗：守护父进程存活、主进程心跳与离屏位置/样式（幂等校正，无偏离不重绘）
+func (a *App) watchCaptureMirror(ctx context.Context) {
+	ticker := time.NewTicker(floatingWatchInterval)
+	defer ticker.Stop()
+	parentPID := parentProcessID(os.Args[1:])
+	for {
+		select {
+		case <-a.stopSync:
+			return
+		case <-ticker.C:
+			if parentPID > 0 && !windowutil.IsProcessAlive(parentPID) {
+				logStartup("watchCaptureMirror: parent pid=%d exited, quitting mirror", parentPID)
+				quitApp(ctx)
+				return
+			}
+			runtimeState, err := a.store.LoadTimerState()
+			if err != nil || runtimeState == nil || time.Now().UnixMilli()-runtimeState.HeartbeatAt > heartbeatTimeoutMs {
+				logStartup("watchCaptureMirror: heartbeat timeout, quitting mirror")
+				quitApp(ctx)
+				return
+			}
+			if err := floating.ConfigureCaptureMirrorWindow(); err != nil {
+				logStartup("watchCaptureMirror keep offscreen err: %v", err)
 			}
 		}
 	}

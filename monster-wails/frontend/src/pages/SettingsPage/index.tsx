@@ -1,4 +1,5 @@
 import type { AppSettings, HotkeyAction, WindowModeInfo } from "../../types/settings";
+import type { NotifySwitchField } from "./type";
 import {
   EDIT_SUCCESS_MESSAGE,
   SETTINGS_FLOATING_CLICK_THROUGH_LABEL,
@@ -6,16 +7,7 @@ import {
   SETTINGS_FLOATING_LABEL,
   SETTINGS_FLOATING_RESET_SUCCESS,
   SETTINGS_FLOATING_RESET_TEXT,
-  SETTINGS_HOTKEY_PAUSE_LABEL,
-  SETTINGS_HOTKEY_RESET_LABEL,
-  SETTINGS_HOTKEY_START_LABEL,
-  SETTINGS_HOTKEY_STOP_LABEL,
-  SETTINGS_HOTKEY_TOGGLE_MAIN_LABEL,
-  SETTINGS_HOTKEY_WORLD_LABEL,
   SETTINGS_NOTIFY_DURATION_LABEL,
-  SETTINGS_NOTIFY_HOTKEY_LABEL,
-  SETTINGS_NOTIFY_LIMIT_LABEL,
-  SETTINGS_NOTIFY_TIMER_END_LABEL,
   SETTINGS_PAGE_TITLE,
   SETTINGS_SECTION_HOTKEY,
   SETTINGS_SECTION_NOTIFY,
@@ -23,11 +15,13 @@ import {
   SETTINGS_VERSION_PREFIX,
 } from "../../configs";
 import { Button, Card, Space, Spin, Switch, Typography } from "antd";
+import CaptureMirrorRow from "./CaptureMirrorRow";
 import CloseBehaviorCard from "./CloseBehaviorCard";
 import DishSettingsCard from "./DishSettingsCard";
-import React, { useEffect, useState } from "react";
+import { HOTKEY_ROWS, NOTIFY_SWITCH_ROWS } from "./settingsRowsConst";
 import HotkeyRecorder from "./HotkeyRecorder";
 import NotifyDurationRow from "./NotifyDurationRow";
+import React, { useEffect, useState } from "react";
 import styles from "./index.module.less";
 import UpdateSettingsCard from "./UpdateSettingsCard";
 import useSafeMessage from "../../hooks/useSafeMessage";
@@ -41,27 +35,6 @@ import {
   setFloatingMode,
 } from "../../services/wailsBridge";
 
-// #region 页面常量（模块级）
-
-/** 通知开关字段名（与 AppSettings 键一一对应） */
-type NotifySwitchField = "notifyOnHotkey" | "notifyOnTimerEnd" | "notifyOnLimitReached";
-
-/** 通知开关行配置 */
-interface NotifySwitchRow {
-  /** 字段名 */
-  field: NotifySwitchField;
-  /** 展示标签 */
-  label: string;
-}
-
-/** 快捷键行动作配置 */
-interface HotkeyRow {
-  /** 动作标识 */
-  action: HotkeyAction;
-  /** 展示标签 */
-  label: string;
-}
-
 // #region 设置页组件
 
 /**
@@ -72,21 +45,6 @@ const SettingsPage: React.FC = () => {
   const
     /** 设置加载失败提示 */
     SETTINGS_LOAD_FAILURE_MESSAGE = "设置加载失败，请重启应用重试",
-    /** 通知开关行配置 */
-    NOTIFY_SWITCH_ROWS: NotifySwitchRow[] = [
-      { field: "notifyOnHotkey", label: SETTINGS_NOTIFY_HOTKEY_LABEL },
-      { field: "notifyOnTimerEnd", label: SETTINGS_NOTIFY_TIMER_END_LABEL },
-      { field: "notifyOnLimitReached", label: SETTINGS_NOTIFY_LIMIT_LABEL },
-    ],
-    /** 快捷键行配置 */
-    HOTKEY_ROWS: HotkeyRow[] = [
-      { action: "timerStart", label: SETTINGS_HOTKEY_START_LABEL },
-      { action: "timerPauseResume", label: SETTINGS_HOTKEY_PAUSE_LABEL },
-      { action: "timerStop", label: SETTINGS_HOTKEY_STOP_LABEL },
-      { action: "timerReset", label: SETTINGS_HOTKEY_RESET_LABEL },
-      { action: "toggleWorld", label: SETTINGS_HOTKEY_WORLD_LABEL },
-      { action: "toggleMainWindow", label: SETTINGS_HOTKEY_TOGGLE_MAIN_LABEL },
-    ],
     message = useSafeMessage(),
     /** 当前设置（null 表示加载中） */
     [settings, setSettings] = useState<AppSettings | null>(null),
@@ -266,6 +224,10 @@ const SettingsPage: React.FC = () => {
               }}
             />
           </div>
+          <CaptureMirrorRow
+            checked={settings.floatingCaptureMirror}
+            onSaved={setSettings}
+          />
           <div className={styles.switchRow}>
             <Button
               disabled={!settings.floatingMode}

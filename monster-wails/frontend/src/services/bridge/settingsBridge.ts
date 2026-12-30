@@ -32,6 +32,13 @@ export const getSettings = (): Promise<AppSettings> => getBindings().GetSettings
    */
   setFloatingMode = (enabled: boolean): Promise<string> => getBindings().SetFloatingMode(enabled),
   /**
+   * 设置是否生成采集专用离屏镜像窗口（主进程立即拉起或关闭镜像子进程）
+   * @param enabled 是否开启
+   * @returns 更新后的应用设置
+   */
+  setFloatingCaptureMirror = (enabled: boolean): Promise<AppSettings> =>
+    getBindings().SetFloatingCaptureMirror(enabled),
+  /**
    * 设置浮窗鼠标穿透
    * @param enabled 是否开启穿透
    * @returns 更新后的应用设置

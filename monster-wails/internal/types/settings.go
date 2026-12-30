@@ -60,6 +60,8 @@ type Settings struct {
 	FloatingMode bool `json:"floatingMode"`
 	// FloatingClickThrough 浮窗鼠标穿透（开启后浮窗不响应鼠标事件）
 	FloatingClickThrough bool `json:"floatingClickThrough"`
+	// FloatingCaptureMirror 是否生成采集专用离屏镜像窗口（供 GameCast 等 WGC 工具句柄采集，人眼不可见）
+	FloatingCaptureMirror bool `json:"floatingCaptureMirror"`
 	// FloatingX 浮窗窗口左上角 X 坐标（未设置时 -1 表示使用默认居中）
 	FloatingX int `json:"floatingX"`
 	// FloatingY 浮窗窗口左上角 Y 坐标（未设置时 -1 表示使用默认居中）
@@ -74,6 +76,8 @@ type Settings struct {
 type WindowModeInfo struct {
 	// Floating 当前是否浮窗模式
 	Floating bool `json:"floating"`
+	// CaptureMirror 当前是否为采集专用离屏镜像窗口（前端据此渲染浮窗组件但使用纯色面板底）
+	CaptureMirror bool `json:"captureMirror"`
 	// Version 应用版本号
 	Version string `json:"version"`
 }

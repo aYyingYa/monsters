@@ -60,6 +60,10 @@ export interface AppSettings {
    * 浮窗鼠标穿透（开启后浮窗不拦截鼠标事件）
    */
   floatingClickThrough: boolean;
+  /**
+   * 是否生成采集专用离屏镜像窗口（供 GameCast 等 WGC 工具句柄采集，人眼不可见）
+   */
+  floatingCaptureMirror: boolean;
 }
 
 /** 窗口左上角坐标（屏幕坐标） */
@@ -80,6 +84,10 @@ export interface WindowModeInfo {
    * 是否浮窗模式
    */
   floating: boolean;
+  /**
+   * 是否为采集专用离屏镜像窗口（渲染浮窗组件但叠加纯色面板底）
+   */
+  captureMirror?: boolean;
   /**
    * 应用版本号
    */

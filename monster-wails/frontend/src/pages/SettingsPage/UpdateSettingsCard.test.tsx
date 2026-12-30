@@ -18,6 +18,7 @@ const
   BASE_SETTINGS: AppSettings = {
     autoCheckUpdate: true,
     closeAction: "tray",
+    floatingCaptureMirror: false,
     floatingClickThrough: false,
     floatingMode: false,
     hotkeys: {},

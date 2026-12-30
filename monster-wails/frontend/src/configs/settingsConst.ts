@@ -40,6 +40,8 @@ export const
   SETTINGS_CLOSE_EXTRA = "未开启「记住选择」时，每次点击主窗口关闭按钮都会弹出行为选择；隐藏至托盘后可通过托盘图标恢复主窗口",
   /** 设置页-记住关闭行为开关标签 */
   SETTINGS_CLOSE_REMEMBER_LABEL = "记住选择",
+  /** 设置页-生成采集镜像窗开关标签 */
+  SETTINGS_FLOATING_CAPTURE_MIRROR_LABEL = "生成采集镜像窗（离屏不可见，供 GameCast 采集）",
   /** 设置页-浮窗鼠标穿透开关标签 */
   SETTINGS_FLOATING_CLICK_THROUGH_LABEL = "鼠标穿透",
   /** 设置页-浮窗模式补充说明 */

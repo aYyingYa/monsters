@@ -19,3 +19,9 @@ body.floating-mode,
 body.floating-mode #root {
   background: transparent;
 }
+
+// 采集镜像窗口：完整保留原浮窗组件排版与文字样式，仅把透明背景替换为固定深色面板底以保证 WGC 句柄可抓
+body.floating-capture-mirror,
+body.floating-capture-mirror #root {
+  background: #12141a;
+}

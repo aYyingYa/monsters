@@ -8,6 +8,7 @@ export const
   SETTINGS_FIXTURE: AppSettings = {
     autoCheckUpdate: true,
     closeAction: "tray",
+    floatingCaptureMirror: false,
     floatingClickThrough: false,
     floatingMode: true,
     hotkeys: { timerStart: "F1", timerStop: "F2" },

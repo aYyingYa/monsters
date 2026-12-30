@@ -23,6 +23,9 @@ func TestSettingsUnmarshalAutoCheckUpdate(t *testing.T) {
 	if explicitOff.AutoCheckUpdate {
 		t.Error("显式保存 autoCheckUpdate=false 时不应被默认值覆盖")
 	}
+	if legacy.FloatingCaptureMirror {
+		t.Error("旧版配置缺少 floatingCaptureMirror 字段时应默认关闭采集镜像窗")
+	}
 }
 
 // #endregion

@@ -113,6 +113,12 @@ type App struct {
 	floatingMu sync.Mutex
 	// floatingCmd 浮窗子进程句柄（仅主进程持有）
 	floatingCmd *exec.Cmd
+	// captureMirror 是否为离屏采集镜像子进程
+	captureMirror bool
+	// mirrorMu 采集镜像子进程句柄互斥锁
+	mirrorMu sync.Mutex
+	// mirrorCmd 采集镜像子进程句柄（仅主进程持有）
+	mirrorCmd *exec.Cmd
 	// stopOnce 停止信号幂等关闭
 	stopOnce sync.Once
 	// stopSync 心跳与看门狗停止信号
@@ -147,6 +153,13 @@ func NewApp() *App {
 // NewFloatingApp 创建浮窗子进程应用实例（复用同一存储与绑定层）
 func NewFloatingApp() *App {
 	return newApp(true)
+}
+
+// NewCaptureMirrorApp 创建采集镜像子进程应用实例（复用浮窗子进程的数据只读与关闭清理语义）
+func NewCaptureMirrorApp() *App {
+	app := newApp(true)
+	app.captureMirror = true
+	return app
 }
 
 // newApp 按进程角色构造应用实例
@@ -260,7 +273,11 @@ func (a *App) notifyLimitIfReached(date string, monsterType types.MonsterType) {
 // startup Wails 启动回调，保存运行时上下文并按进程角色启动服务
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
-	logStartup("OnStartup enter (floating=%v)", a.floatingOnly)
+	logStartup("OnStartup enter (floating=%v, captureMirror=%v)", a.floatingOnly, a.captureMirror)
+	if a.captureMirror {
+		a.startCaptureMirrorServices(ctx)
+		return
+	}
 	if a.floatingOnly {
 		a.startFloatingServices(ctx)
 		logStartup("startFloatingServices done")
@@ -1162,7 +1179,7 @@ func (a *App) toggleWorldBySnapshot() {
 
 // GetWindowMode 窗口模式信息（前端启动时确定渲染形态：浮窗子进程渲染浮窗，主进程渲染主界面）
 func (a *App) GetWindowMode() types.WindowModeInfo {
-	return types.WindowModeInfo{Floating: a.floatingOnly, Version: appVersion}
+	return types.WindowModeInfo{Floating: a.floatingOnly, CaptureMirror: a.captureMirror, Version: appVersion}
 }
 
 // SetFloatingMode 开启或关闭独立浮窗子进程（无需重启主程序）

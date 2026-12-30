@@ -37,3 +37,14 @@ export interface UpdateSettingsCardProps {
   /** 保存设置回调 */
   onSave: (next: AppSettings) => Promise<void>;
 }
+
+/** 通知开关字段名（与 AppSettings 键一一对应） */
+export type NotifySwitchField = "notifyOnHotkey" | "notifyOnTimerEnd" | "notifyOnLimitReached";
+
+/** 采集镜像窗开关行属性 */
+export interface CaptureMirrorRowProps {
+  /** 当前是否开启采集镜像窗 */
+  checked: boolean;
+  /** 保存成功后的设置更新回调 */
+  onSaved: (next: AppSettings) => void;
+}

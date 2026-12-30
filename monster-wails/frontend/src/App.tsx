@@ -42,11 +42,11 @@ const
     /** 关闭行为确认弹窗是否打开 */
     [closeModalOpen, setCloseModalOpen] = useState(false);
 
-  // 订阅 Go 侧关闭按钮拦截事件：未记住选择时弹出行为确认框
+  // 订阅 Go 侧关闭按钮拦截事件：未记住选择时弹出行为确认框（原浮窗与采集镜像子进程均不订阅）
   useEffect(() => {
-    if (windowMode === null || windowMode.floating) {
+    if (windowMode === null || windowMode.floating || Boolean(windowMode.captureMirror)) {
       return (): void => {
-        // 加载中或浮窗进程无需订阅关闭事件
+        // 加载中、浮窗或采集镜像进程无需订阅关闭事件
       };
     }
     return onCloseRequested(() => {
@@ -75,7 +75,7 @@ const
       .then((mode) => {
         settled = true;
         window.clearTimeout(timeoutId);
-        reportDebugLog("BOOT", `GetWindowMode 返回: floating=${mode.floating}, version=${mode.version}`);
+        reportDebugLog("BOOT", `GetWindowMode 返回: floating=${mode.floating}, captureMirror=${Boolean(mode.captureMirror)}, version=${mode.version}`);
         setWindowMode(mode);
       })
       .catch((error: unknown) => {
@@ -89,12 +89,16 @@ const
     };
   }, []);
 
-  // 浮窗子进程为全透明纯文字形态，主界面保持默认深色背景
+  // 原浮窗与采集镜像进程共用浮窗全透明基础类，采集镜像额外叠加固定深色面板底类（覆盖回 #12141a）
   useEffect(() => {
-    const floating = windowMode !== null && windowMode.floating;
+    const
+      floating = windowMode !== null && (windowMode.floating || Boolean(windowMode.captureMirror)),
+      mirror = windowMode !== null && Boolean(windowMode.captureMirror);
     document.body.classList.toggle("floating-mode", floating);
+    document.body.classList.toggle("floating-capture-mirror", mirror);
     return (): void => {
       document.body.classList.remove("floating-mode");
+      document.body.classList.remove("floating-capture-mirror");
     };
   }, [windowMode]);
   // #endregion
@@ -103,7 +107,7 @@ const
   if (windowMode === null) {
     return <div className={styles.bootLoading} />;
   }
-  if (windowMode.floating) {
+  if (windowMode.floating || windowMode.captureMirror) {
     return <FloatingPanel />;
   }
   return (

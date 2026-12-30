@@ -32,6 +32,9 @@ func TestDefaultSettings(t *testing.T) {
 	if settings.FloatingClickThrough {
 		t.Errorf("默认不应开启浮窗鼠标穿透")
 	}
+	if settings.FloatingCaptureMirror {
+		t.Errorf("默认不应开启采集镜像窗")
+	}
 	if settings.FloatingX != -1 || settings.FloatingY != -1 {
 		t.Errorf("默认浮窗坐标 = (%d, %d)，期望 (-1, -1) 居中", settings.FloatingX, settings.FloatingY)
 	}
@@ -42,12 +45,13 @@ func TestMergeSettings(t *testing.T) {
 		Hotkeys: map[types.HotkeyAction]types.HotkeyBinding{
 			types.HotkeyActionTimerStop: "Alt+F9",
 		},
-		NotifyOnHotkey:       false,
-		FloatingMode:         true,
-		FloatingClickThrough: true,
-		FloatingX:            320,
-		FloatingY:            180,
-		FloatingResetAt:      1720000000000,
+		NotifyOnHotkey:        false,
+		FloatingMode:          true,
+		FloatingClickThrough:  true,
+		FloatingCaptureMirror: true,
+		FloatingX:             320,
+		FloatingY:             180,
+		FloatingResetAt:       1720000000000,
 	}
 	merged := MergeSettings(stored)
 	// 已存储动作覆盖默认
@@ -63,6 +67,9 @@ func TestMergeSettings(t *testing.T) {
 	}
 	if !merged.FloatingMode || !merged.FloatingClickThrough {
 		t.Errorf("浮窗开关与穿透开关应以存储值 true 为准: %+v", merged)
+	}
+	if !merged.FloatingCaptureMirror {
+		t.Errorf("采集镜像窗开关应以存储值 true 为准: %+v", merged)
 	}
 	if merged.FloatingX != 320 || merged.FloatingY != 180 {
 		t.Errorf("合并后浮窗坐标 = (%d, %d)，期望 (320, 180)", merged.FloatingX, merged.FloatingY)

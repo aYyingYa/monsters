@@ -68,6 +68,7 @@ export {
   resetFloatingPosition,
   saveSettings,
   setActiveDate,
+  setFloatingCaptureMirror,
   setFloatingClickThrough,
   setFloatingMode,
   setTimerFormSnapshot,

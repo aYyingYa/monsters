@@ -77,6 +77,10 @@ func combineReleaseNotes(current, target Version, latest release, history []rele
 }
 
 func fetchUpgradeNotes(ctx context.Context, client *http.Client, owner, repo, currentVersion string, latest release) string {
+	if latest.fromWeb {
+		// 网页兜底结果已自带直链说明：不再请求历史列表 API（避免 API 限流时额外等待一次注定 403 的请求）
+		return formatReleaseNotes(latest)
+	}
 	fallback := incompleteReleaseNotes + "\n\n" + formatReleaseNotes(latest)
 	current, err := ParseVersion(currentVersion)
 	if err != nil {

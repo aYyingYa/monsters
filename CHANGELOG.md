@@ -2,6 +2,18 @@
 
 本文件记录 Monster 怪物计数器桌面版的版本变更历史，版本号遵循语义化版本规范（`feat` 升 minor、`fix` 升 patch）。
 
+## [1.8.8] - 2026-12-30
+
+### 修复
+- 修复检查更新/自动更新偶发返回 `403 Forbidden` 导致无法升级的问题：根因是 Gitee OpenAPI（`/api/v5`）对匿名请求按出口 IP 限流（共享网络/代理出口容易触发限额），与原 GameCast 遇到的 403 同源。
+- 新增「网页通道兜底」：优先照常走 OpenAPI（`/releases/latest`，404 时回退列表接口）；一旦 API 返回非 200（含 403/429 限流）、网络错误或响应解析失败，自动回退请求 Gitee 网页 `/<owner>/<repo>/releases/latest` 的 `302` 跳转，从最终地址 `/releases/tag/<tag>` 提取版本号并做 SemVer 合法性校验，不读取网页正文。
+- 网页兜底结果按固定直链规则拼出当前平台更新包（`releases/download/<tag>/<文件名>`）与 `checksums.txt` 地址，下载后**仍照常执行 `checksums.txt` SHA256 强校验**（校验不过绝不安装）；同时网页兜底时跳过历史更新日志 OpenAPI 分页请求（避免限流时额外等待一次注定 403 的请求），直接展示目标版本说明与 Release 页链接。
+- 安全约束：网页兜底跳转仅放行 `https://gitee.com` 及其子域（`*.gitee.com`），拒绝后缀欺骗域名、HTTP 降级与非官方域跳转，重定向最多 5 跳；仅复制本次请求专用的 `http.Client` 覆盖 `CheckRedirect`，不污染共享下载客户端；当 API 与网页兜底双双失败时，错误信息同时附带两条失败原因与浏览器手动下载 Release 页地址。
+
+### 升级说明（重要）
+- **本次需要手动覆盖安装一次**：当前已安装的旧版本（`v1.8.7` 及更早）自身尚未包含本兜底逻辑，若旧版检查更新正撞上 403 则无法靠它自己升上来。请在浏览器打开 `https://gitee.com/zeng-linrong/monsters/releases/latest`，下载 `monster-wails-windows-amd64.zip`（或 macOS 对应压缩包），退出运行中的 Monster 后覆盖安装一次 `v1.8.8`。装上 `v1.8.8` 之后，后续再遇 Gitee API 限流即可自动走网页通道更新。
+- **诚实验证边界**：已在 macOS 完成封闭 `httptest` 403→302→直链下载→SHA256 校验全链路单测、域名白名单安全测试、全量 Go 测试、双平台 `go vet` 与 Windows 交叉编译，并对真实 Gitee `v1.8.8` 网页 302 与匿名直链下载做了线上核验；Windows 实机更新器在真实 IP 限流环境下的替换重启端到端过程以 Windows 真机验证为准。
+
 ## [1.8.7] - 2026-12-30
 
 ### 新增

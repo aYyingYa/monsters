@@ -293,7 +293,7 @@ const (
 	captureMirrorWatchInterval = 100 * time.Millisecond
 	// captureMirrorHeartbeatCheckTicks 每多少个 100ms 节拍检查一次父进程与心跳（5 拍即 500ms，与原浮窗节奏一致）
 	captureMirrorHeartbeatCheckTicks = 5
-	// captureMirrorMaxGateOpenDuration 门控放行最长持续兜底时长（正常仅百毫秒级，消费端强杀未关门时超时自动收回隐藏态）
+	// captureMirrorMaxGateOpenDuration 旧版无会话租约门控放行最长持续兜底时长（持会话租约的采集端不受此限；租约遗弃立即收回）
 	captureMirrorMaxGateOpenDuration = 3 * time.Second
 )
 
@@ -395,7 +395,7 @@ func (a *App) startCaptureMirrorServices(ctx context.Context) {
 	logStartup("startCaptureMirrorServices done")
 }
 
-// watchCaptureMirror 采集镜像单写者看门狗：独占镜像样式与位置写入（稳态隐藏、门开临时放行 WGC），
+// watchCaptureMirror 采集镜像单写者看门狗：独占镜像样式与位置写入（稳态隐藏、会话租约/门开期间放行 WGC），
 // 并以 500ms 节奏守护父进程存活与主进程心跳（超时退出避免孤儿离屏窗口）。
 func (a *App) watchCaptureMirror(ctx context.Context) {
 	ticker := time.NewTicker(captureMirrorWatchInterval)
@@ -403,7 +403,6 @@ func (a *App) watchCaptureMirror(ctx context.Context) {
 	var gate *floating.CaptureMirrorGate
 	defer func() { gate.Close() }()
 	parentPID := parentProcessID(os.Args[1:])
-	var gateOpenedAt time.Time
 	tickCount := 0
 	for {
 		select {
@@ -428,19 +427,10 @@ func (a *App) watchCaptureMirror(ctx context.Context) {
 
 			nextGate, gateErr := floating.EnsureCaptureMirrorGate(gate)
 			gate = nextGate
-			gateOpen := gate.IsOpen()
-			if gateOpen {
-				if gateOpenedAt.IsZero() {
-					gateOpenedAt = time.Now()
-				} else if time.Since(gateOpenedAt) > captureMirrorMaxGateOpenDuration {
-					// 消费端被强杀未执行关门析构导致门常开时，由窗口侧兜底收回隐藏态
-					logStartup("watchCaptureMirror: gate open exceeded limit, force closing gate")
-					gate.CloseGateSignal()
-					gateOpenedAt = time.Time{}
-					gateOpen = false
-				}
-			} else {
-				gateOpenedAt = time.Time{}
+			// 会话租约存活期持续放行（不受 3s 强关限制）；租约被遗弃立即收门；旧客户端走 3s 兜底
+			gateOpen, forceClosed := gate.ResolveOpenState(captureMirrorMaxGateOpenDuration)
+			if forceClosed {
+				logStartup("watchCaptureMirror: gate force closed (lease abandoned or legacy timeout)")
 			}
 
 			cfgErr := floating.ConfigureCaptureMirrorWindow(gateOpen)

@@ -15,8 +15,10 @@ const (
 	CaptureMirrorOffscreenY = -10000
 	// captureMirrorGateOpenEventPrefix 通用 WGC 建项门控放行事件名前缀（仅协议命名空间，不含软件名；与 C++ mirror_wgc_gate.h 一致）
 	captureMirrorGateOpenEventPrefix = "Local\\WgcCaptureGate.Open."
-	// captureMirrorGateAckEventPrefix 通用 WGC 建项门控应答事件名前缀（与 C++ mirror_wgc_gate.h 一致）
+	// captureMirrorGateAckEventPrefix 通用 WGC 建项门控应答事件名前缀（与 C++ 端逐字一致）
 	captureMirrorGateAckEventPrefix = "Local\\WgcCaptureGate.Ack."
+	// captureMirrorGateLeaseMutexPrefix 会话级 WGC 门控租约互斥体名前缀（与 C++ mirror_wgc_gate.h 逐字一致）
+	captureMirrorGateLeaseMutexPrefix = "Local\\WgcCaptureGate.Lease."
 )
 
 // captureMirrorStyle 计算镜像窗普通样式：保留 WS_POPUP|WS_VISIBLE 并剥除边框（实测该形态可被 WGC 建项）
@@ -24,8 +26,8 @@ func captureMirrorStyle(style uintptr) uintptr {
 	return stripWindowFrameStyle(style)
 }
 
-// captureMirrorWgcReadyExStyle 计算门控放行态扩展样式（供消费端调用 CreateForWindow 前的短暂窗口期）：
-// WGC 仅接受 Alt+Tab 常规窗口建项，必须临时清除 WS_EX_TOOLWINDOW 与 WS_EX_NOACTIVATE，
+// captureMirrorWgcReadyExStyle 计算门控放行态扩展样式（会话级采集端在 WGC 会话存活期保持该放行态）：
+// WGC 仅接受 Alt+Tab 常规窗口建项与稳定会话，需清除 WS_EX_TOOLWINDOW 与 WS_EX_NOACTIVATE，
 // 同时确保 WS_EX_LAYERED、WS_EX_TRANSPARENT、WS_EX_NOREDIRECTIONBITMAP、WS_EX_APPWINDOW 不残留
 func captureMirrorWgcReadyExStyle(exStyle uintptr) uintptr {
 	return exStyle &^ (wsExToolWindow | wsExNoActivate | wsExLayered | wsExTransparent | wsExNoRedirectionBitmap | wsExAppWindow)
@@ -44,9 +46,14 @@ func captureMirrorGateOpenEventName(hwnd uintptr) string {
 	return captureMirrorGateOpenEventPrefix + strconv.FormatUint(uint64(hwnd), 16)
 }
 
-// captureMirrorGateAckEventName 生成绑定镜像 HWND 的门控放行应答命名事件名（小写十六进制，与 C++ 端逐字一致）
+// captureMirrorGateAckEventName 生成绑定镜像 HWND 的门控放行应答事件名（小写十六进制，与 C++ 端逐字一致）
 func captureMirrorGateAckEventName(hwnd uintptr) string {
 	return captureMirrorGateAckEventPrefix + strconv.FormatUint(uint64(hwnd), 16)
+}
+
+// captureMirrorGateLeaseMutexName 生成绑定镜像 HWND 的会话租约互斥体名（小写十六进制，与 C++ 端逐字一致）
+func captureMirrorGateLeaseMutexName(hwnd uintptr) string {
+	return captureMirrorGateLeaseMutexPrefix + strconv.FormatUint(uint64(hwnd), 16)
 }
 
 // #endregion

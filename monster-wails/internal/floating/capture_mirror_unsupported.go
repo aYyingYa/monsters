@@ -2,6 +2,8 @@
 
 package floating
 
+import "time"
+
 // #region 非 Windows 平台采集镜像窗口与门控占位实现
 
 // CaptureMirrorGate 非 Windows 平台空门控占位结构（方法均安全空实现）
@@ -25,6 +27,11 @@ func (g *CaptureMirrorGate) ResetAck() {}
 
 // CloseGateSignal 非 Windows 平台空实现
 func (g *CaptureMirrorGate) CloseGateSignal() {}
+
+// ResolveOpenState 非 Windows 平台门控恒关闭且不触发强关（跨平台看门狗编译占位）
+func (g *CaptureMirrorGate) ResolveOpenState(maxLegacyOpenDuration time.Duration) (bool, bool) {
+	return false, false
+}
 
 // Close 非 Windows 平台空实现
 func (g *CaptureMirrorGate) Close() {}

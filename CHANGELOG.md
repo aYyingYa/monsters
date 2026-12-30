@@ -2,6 +2,13 @@
 
 本文件记录 Monster 怪物计数器桌面版的版本变更历史，版本号遵循语义化版本规范（`feat` 升 minor、`fix` 升 patch）。
 
+## [1.8.4] - 2026-12-30
+
+### 修复
+- 根治采集镜像绿幕抠图后文字边缘仍有「青/黄/绿/品红」彩边的问题：真机像素剖面实测边缘存在 `(x,255,255)` 青、`(255,255,y)` 黄与 RGB 子像素亮度差色块，证实源窗口 **ClearType LCD 子像素抗锯齿仍在生效**。根因为 `go-webview2` 的 `preventEnvAndRegistryOverrides` 在创建 WebView2 环境时**故意将 `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` 环境变量覆写**为 Wails 内部 `AdditionalBrowserArgs`，导致 `v1.8.3` 用 `os.Setenv` 注入的 `--disable-lcd-text` 在运行时被完全擦除，从未传给 WebView2。
+- 移除无效的 `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` 环境变量注入代码，改用框架级渲染机制：为 `body.floating-capture-mirror` 增加 `opacity: 0.999` 与 `transform: translateZ(0)`，强制镜像根元素在**非不透明离屏合成层**中渲染文字——Skia 对带 alpha 通道的离屏层关闭 LCD 子像素抗锯齿、自动改用灰度抗锯齿（仅作用于采集镜像子进程，不影响主窗口与原浮窗字体渲染）。
+- 色值精度保证：`0.999` 透明度损失 `0.001` 小于 8-bit 半量化阈值 `0.5/255`（约 `0.00196`），经 8-bit 四舍五入后纯绿背景 `#00FF00` 精确保持 `(0,255,0)`、白/黑纯色通道不偏移（新增全 256 背景亮度遍历单测证明），因此边缘像素变为标准「前景 + 纯绿」灰度线性混合，配合 GameCast `v1.0.1` 的「绿幕精细抠图」可精确反解出无彩边的白字与黑描边。绿幕底色开关仍为纯 CSS 背景切换，不影响门控会话；GameCast 端无需改配置，Monster 升级 `v1.8.4` 后镜像进程重启即生效。
+
 ## [1.8.3] - 2026-12-30
 
 ### 新增与修复

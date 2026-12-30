@@ -5,7 +5,6 @@ import (
 	"embed"
 	"os"
 	"path/filepath"
-	"strings"
 	"time"
 
 	"github.com/wailsapp/wails/v2"
@@ -33,7 +32,7 @@ var assets embed.FS
 
 const (
 	// appVersion 应用版本号（语义化版本：feat 升 minor、fix 升 patch）
-	appVersion = "1.8.3"
+	appVersion = "1.8.4"
 	// windowTitle 窗口标题（含版本号，便于问题反馈时定位版本）
 	windowTitle = "Monster 怪物计数器 v" + appVersion
 	// floatingWindowTitle 浮窗进程窗口标题
@@ -46,10 +45,6 @@ const (
 	webviewDataDirName = "monster"
 	// captureMirrorWebviewSubDir 采集镜像进程独立 WebView2 用户数据子目录名
 	captureMirrorWebviewSubDir = "webview2-capture-mirror"
-	// webview2BrowserArgsEnv WebView2 官方支持的附加浏览器参数环境变量名
-	webview2BrowserArgsEnv = "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"
-	// captureMirrorBrowserArgs 镜像离屏持续出帧防遮挡/防后台节流及关闭子像素抗锯齿（去色键彩边）参数
-	captureMirrorBrowserArgs = "--disable-backgrounding-occluded-windows --disable-renderer-backgrounding --disable-background-timer-throttling --disable-lcd-text"
 	// windowWidth 主窗口初始宽度
 	windowWidth = 1100
 	// windowHeight 主窗口初始高度
@@ -130,25 +125,6 @@ func resolveCaptureMirrorWebviewDataPath() string {
 	return filepath.Join(configDir, webviewDataDirName, captureMirrorWebviewSubDir)
 }
 
-// mergeWebview2BrowserArgs 合并已有 WebView2 附加参数与镜像附加参数（保留用户/外部已配置参数）
-func mergeWebview2BrowserArgs(existingArgs, extraArgs string) string {
-	trimmedExisting := strings.TrimSpace(existingArgs)
-	trimmedExtra := strings.TrimSpace(extraArgs)
-	if trimmedExisting == "" {
-		return trimmedExtra
-	}
-	if trimmedExtra == "" {
-		return trimmedExisting
-	}
-	return trimmedExisting + " " + trimmedExtra
-}
-
-// configureCaptureMirrorBrowserEnv 仅向当前镜像子进程环境写入 WebView2 防后台节流参数（不影响主进程与原浮窗进程）
-func configureCaptureMirrorBrowserEnv() error {
-	mergedArgs := mergeWebview2BrowserArgs(os.Getenv(webview2BrowserArgsEnv), captureMirrorBrowserArgs)
-	return os.Setenv(webview2BrowserArgsEnv, mergedArgs)
-}
-
 // #endregion
 
 func main() {
@@ -185,9 +161,6 @@ func main() {
 	if captureMirror {
 		backgroundColour = captureMirrorBackgroundColour
 		instanceID = captureMirrorInstanceID
-		if err := configureCaptureMirrorBrowserEnv(); err != nil {
-			logStartup("set capture mirror webview args err: %v", err)
-		}
 	}
 
 	// WebView2 预检：wails.Run 内部的 chromium.Embed 失败时仅写 stdout 并退出/死等，提前检测并记录日志、弹窗引导

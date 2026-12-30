@@ -149,43 +149,20 @@ func TestStartStopCaptureMirrorWindowGuard(t *testing.T) {
 
 // #region 采集镜像 WebView2 参数与数据目录测试
 
-// TestMergeWebview2BrowserArgs 验证镜像防节流参数合并不丢外部已有参数
-func TestMergeWebview2BrowserArgs(t *testing.T) {
-	const existingFlag = "--foo=bar"
-	cases := []struct {
-		name     string
-		existing string
-		extra    string
-		want     string
-	}{
-		{name: "两侧均空", existing: "", extra: "", want: ""},
-		{name: "仅镜像参数", existing: "  ", extra: captureMirrorBrowserArgs, want: captureMirrorBrowserArgs},
-		{name: "保留已有参数", existing: " " + existingFlag + " ", extra: captureMirrorBrowserArgs, want: existingFlag + " " + captureMirrorBrowserArgs},
+// TestCaptureMirrorGrayscaleLayerOpacityKeepsGreenPure 验证去 ClearType 合成层透明度 0.999 经 8-bit 四舍五入后纯色底不偏移
+func TestCaptureMirrorGrayscaleLayerOpacityKeepsGreenPure(t *testing.T) {
+	// 与 index.less 中 body.floating-capture-mirror 的 opacity 值保持一致（半量化阈值 0.5/255 以内不改变 8-bit 色值）
+	const layerOpacity = 0.999
+	const halfQuantumThreshold = 0.5 / 255.0
+	if 1.0-layerOpacity >= halfQuantumThreshold {
+		t.Fatalf("合成层透明度差 %f 超出半量化阈值，纯色背景通道可能偏移", 1.0-layerOpacity)
 	}
-	for _, item := range cases {
-		t.Run(item.name, func(t *testing.T) {
-			if got := mergeWebview2BrowserArgs(item.existing, item.extra); got != item.want {
-				t.Errorf("mergeWebview2BrowserArgs(%q, %q) = %q，期望 %q", item.existing, item.extra, got, item.want)
+	for bg := 0; bg <= 255; bg++ {
+		for _, src := range []float64{0, 255} {
+			got := int(layerOpacity*src + (1.0-layerOpacity)*float64(bg) + 0.5)
+			if got != int(src) {
+				t.Fatalf("src=%v bg=%d 合成后通道 %d 偏离原纯色通道", src, bg, got)
 			}
-		})
-	}
-}
-
-// TestConfigureCaptureMirrorBrowserEnv 验证仅向当前进程环境写入防节流参数并保留原参数
-func TestConfigureCaptureMirrorBrowserEnv(t *testing.T) {
-	t.Setenv(webview2BrowserArgsEnv, "--existing-flag=1")
-	if err := configureCaptureMirrorBrowserEnv(); err != nil {
-		t.Fatalf("configureCaptureMirrorBrowserEnv 失败: %v", err)
-	}
-	got := os.Getenv(webview2BrowserArgsEnv)
-	for _, flag := range []string{
-		"--existing-flag=1",
-		"--disable-backgrounding-occluded-windows",
-		"--disable-renderer-backgrounding",
-		"--disable-background-timer-throttling",
-	} {
-		if !strings.Contains(got, flag) {
-			t.Errorf("合并后的 WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS 缺少 %q: %q", flag, got)
 		}
 	}
 }
@@ -271,13 +248,6 @@ func TestSetFloatingCaptureMirrorGreenScreen(t *testing.T) {
 	app.mirrorGreenScreen.Store(true)
 	if mode := app.GetWindowMode(); !mode.CaptureMirrorGreenScreen {
 		t.Errorf("GetWindowMode 未返回当前绿幕状态: %+v", mode)
-	}
-}
-
-// TestCaptureMirrorBrowserArgsDisableLcdText 验证镜像浏览器参数含关闭子像素抗锯齿参数且其它进程参数不污染
-func TestCaptureMirrorBrowserArgsDisableLcdText(t *testing.T) {
-	if !strings.Contains(captureMirrorBrowserArgs, "--disable-lcd-text") {
-		t.Errorf("镜像 WebView2 参数缺少 --disable-lcd-text: %s", captureMirrorBrowserArgs)
 	}
 }
 

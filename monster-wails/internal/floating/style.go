@@ -27,6 +27,12 @@ const (
 	wsExToolWindow uintptr = 0x00000080
 	// wsExAppWindow 强制显示在任务栏的应用窗口样式
 	wsExAppWindow uintptr = 0x00040000
+	// wsExTransparent 扩展穿透标志（用于切换浮窗是否忽略鼠标事件）
+	wsExTransparent uintptr = 0x00000020
+	// wsExLayered 分层窗口样式（本包不再主动添加，仅保留常量用于清理历史残留的样式位）
+	wsExLayered uintptr = 0x00080000
+	// clickThroughStyleMask SetClickThrough 写入后需要回读校验的穿透与分层样式掩码
+	clickThroughStyleMask = wsExTransparent | wsExLayered
 	// defaultDpi Windows 默认 DPI（100% 缩放）
 	defaultDpi = 96
 )
@@ -39,6 +45,24 @@ func stripWindowFrameStyle(style uintptr) uintptr {
 // toToolWindowExStyle 转换为工具窗口扩展样式：隐藏任务栏图标与 Alt+Tab 条目，保留分层/穿透等其他标志位
 func toToolWindowExStyle(style uintptr) uintptr {
 	return (style | wsExToolWindow) &^ wsExAppWindow
+}
+
+// clickThroughExStyle 计算浮窗鼠标穿透开关对应的扩展样式（纯函数）。
+// 只切换 WS_EX_TRANSPARENT，并主动清除残留的 WS_EX_LAYERED（含历史版本已写入未清理的情况），
+// 保留 WS_EX_NOREDIRECTIONBITMAP 的 DirectComposition 透明合成路径，避免分层状态破坏 WGC 句柄采集。
+func clickThroughExStyle(exStyle uintptr, enabled bool) uintptr {
+	nextExStyle := toToolWindowExStyle(exStyle) &^ wsExLayered
+	if enabled {
+		nextExStyle |= wsExTransparent
+	} else {
+		nextExStyle &^= wsExTransparent
+	}
+	return nextExStyle
+}
+
+// clickThroughStyleApplied 校验穿透与分层标志是否已写入目标扩展样式（忽略系统维护的其他标志位）
+func clickThroughStyleApplied(actualExStyle, targetExStyle uintptr) bool {
+	return (actualExStyle^targetExStyle)&clickThroughStyleMask == 0
 }
 
 // divRound 整数四舍五入（兼容负数向零截断，避免副屏负坐标偏移 1px）

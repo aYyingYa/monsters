@@ -5,6 +5,7 @@ package floating
 import (
 	"errors"
 	"os"
+	"runtime"
 	"syscall"
 	"time"
 	"unsafe"
@@ -13,10 +14,6 @@ import (
 // #region Win32 常量、结构与系统调用
 
 const (
-	// wsExLayered 分层窗口样式（鼠标穿透前置条件）
-	wsExLayered uintptr = 0x00080000
-	// wsExTransparent 鼠标穿透样式
-	wsExTransparent uintptr = 0x00000020
 	// swpNoMove 不调整窗口位置
 	swpNoMove uintptr = 0x0002
 	// swpNoSize 不调整窗口尺寸
@@ -41,8 +38,10 @@ var (
 	// gwOwner 获取窗口所有者句柄
 	gwOwner uintptr = 4
 	// hwndTopMost 置顶窗口插入位置（(HWND)-1）
-	hwndTopMost                  = ^uintptr(0)
-	user32                       = syscall.NewLazyDLL("user32.dll")
+	hwndTopMost = ^uintptr(0)
+	user32      = syscall.NewLazyDLL("user32.dll")
+	// enumWindowsCallback 全局复用的窗口枚举回调（Go 运行时回调表上限 2000 且不释放，禁止每次调用新建闭包注册）
+	enumWindowsCallback          = syscall.NewCallback(enumFloatingWindowsCallback)
 	procEnumWindows              = user32.NewProc("EnumWindows")
 	procGetWindow                = user32.NewProc("GetWindow")
 	procGetWindowThreadProcessId = user32.NewProc("GetWindowThreadProcessId")
@@ -72,65 +71,87 @@ type monitorInfo struct {
 	Flags   uint32
 }
 
+// windowSearchContext EnumWindows 单次查找上下文（经 lParam 传入回调，不依赖闭包捕获）
+type windowSearchContext struct {
+	// pid 目标浮窗进程 PID
+	pid uint32
+	// visibleHwnd 匹配到的可见窗口句柄（找到即提前停止枚举）
+	visibleHwnd uintptr
+	// sizedHwnd 首个尺寸有效的兜底窗口句柄
+	sizedHwnd uintptr
+}
+
 // #endregion
 
 // #region 浮窗句柄查找与样式配置
 
+// enumFloatingWindowsCallback 静态窗口枚举回调（非闭包函数只注册一次回调槽位，按 lParam 更新查找上下文）
+func enumFloatingWindowsCallback(hwnd uintptr, lParam unsafe.Pointer) uintptr {
+	if lParam == nil {
+		return 1
+	}
+	searchContext := (*windowSearchContext)(lParam)
+	var windowPID uint32
+	_, _, _ = procGetWindowThreadProcessId.Call(hwnd, uintptr(unsafe.Pointer(&windowPID)))
+	if windowPID != searchContext.pid {
+		return 1
+	}
+	owner, _, _ := procGetWindow.Call(hwnd, gwOwner)
+	if owner != 0 {
+		return 1
+	}
+	var bounds rect
+	_, _, _ = procGetWindowRect.Call(hwnd, uintptr(unsafe.Pointer(&bounds)))
+	if bounds.Right-bounds.Left <= 0 || bounds.Bottom-bounds.Top <= 0 {
+		return 1
+	}
+	if searchContext.sizedHwnd == 0 {
+		searchContext.sizedHwnd = hwnd
+	}
+	visible, _, _ := procIsWindowVisible.Call(hwnd)
+	if visible != 0 {
+		searchContext.visibleHwnd = hwnd
+		return 0
+	}
+	return 1
+}
+
 // findFloatingWindowHandle 查找当前进程的无主浮窗句柄（按有效尺寸排除单实例 message-only 隐藏窗口）
 func findFloatingWindowHandle() (uintptr, error) {
-	currentPID := uint32(os.Getpid())
-	var visibleHwnd, sizedHwnd uintptr
-	callback := syscall.NewCallback(func(hwnd uintptr, _ uintptr) uintptr {
-		var windowPID uint32
-		_, _, _ = procGetWindowThreadProcessId.Call(hwnd, uintptr(unsafe.Pointer(&windowPID)))
-		if windowPID != currentPID {
-			return 1
-		}
-		owner, _, _ := procGetWindow.Call(hwnd, gwOwner)
-		if owner != 0 {
-			return 1
-		}
-		var bounds rect
-		_, _, _ = procGetWindowRect.Call(hwnd, uintptr(unsafe.Pointer(&bounds)))
-		if bounds.Right-bounds.Left <= 0 || bounds.Bottom-bounds.Top <= 0 {
-			return 1
-		}
-		if sizedHwnd == 0 {
-			sizedHwnd = hwnd
-		}
-		visible, _, _ := procIsWindowVisible.Call(hwnd)
-		if visible != 0 {
-			visibleHwnd = hwnd
-			return 0
-		}
-		return 1
-	})
-	_, _, _ = procEnumWindows.Call(callback, 0)
-	if visibleHwnd != 0 {
-		return visibleHwnd, nil
+	searchContext := windowSearchContext{pid: uint32(os.Getpid())}
+	_, _, _ = procEnumWindows.Call(enumWindowsCallback, uintptr(unsafe.Pointer(&searchContext)))
+	runtime.KeepAlive(&searchContext)
+	if searchContext.visibleHwnd != 0 {
+		return searchContext.visibleHwnd, nil
 	}
-	if sizedHwnd != 0 {
-		return sizedHwnd, nil
+	if searchContext.sizedHwnd != 0 {
+		return searchContext.sizedHwnd, nil
 	}
 	return 0, errors.New("未找到浮窗窗口句柄")
 }
 
-// SetClickThrough 设置浮窗鼠标穿透（切换 WS_EX_TRANSPARENT 扩展样式）
+// SetClickThrough 设置浮窗鼠标穿透（仅切换 WS_EX_TRANSPARENT 并清理残留的 WS_EX_LAYERED，写入后回读校验）。
+// 不主动加 WS_EX_LAYERED：微软要求动态添加分层样式后必须调 SetLayeredWindowAttributes 或
+// UpdateLayeredWindow 初始化分层状态，未初始化叠加 WS_EX_NOREDIRECTIONBITMAP 会导致 WGC
+// CreateForWindow 报 E_INVALIDARG(0x80070057) 无法按窗口句柄采集浮窗。
+// 原生写入或回读校验失败时返回错误，供看门狗下一拍重试。
 func SetClickThrough(enabled bool) error {
 	hwnd, err := findFloatingWindowHandle()
 	if err != nil {
 		return err
 	}
 	exStyle, _, _ := procGetWindowLongPtrW.Call(hwnd, uintptr(gwlExStyle))
-	next := toToolWindowExStyle(exStyle) | wsExLayered
-	if enabled {
-		next |= wsExTransparent
-	} else {
-		next &^= wsExTransparent
-	}
-	_, _, _ = procSetWindowLongPtrW.Call(hwnd, uintptr(gwlExStyle), next)
+	nextExStyle := clickThroughExStyle(exStyle, enabled)
+	_, _, _ = procSetWindowLongPtrW.Call(hwnd, uintptr(gwlExStyle), nextExStyle)
 	flags := swpNoMove | swpNoSize | swpNoZOrder | swpNoActivate | swpFrameChanged
-	_, _, _ = procSetWindowPos.Call(hwnd, 0, 0, 0, 0, 0, flags)
+	posResult, _, _ := procSetWindowPos.Call(hwnd, 0, 0, 0, 0, 0, flags)
+	if posResult == 0 {
+		return errors.New("刷新浮窗鼠标穿透样式失败")
+	}
+	appliedExStyle, _, _ := procGetWindowLongPtrW.Call(hwnd, uintptr(gwlExStyle))
+	if !clickThroughStyleApplied(appliedExStyle, nextExStyle) {
+		return errors.New("浮窗鼠标穿透样式未生效")
+	}
 	return nil
 }
 

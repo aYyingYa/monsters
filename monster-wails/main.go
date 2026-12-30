@@ -33,7 +33,7 @@ var assets embed.FS
 
 const (
 	// appVersion 应用版本号（语义化版本：feat 升 minor、fix 升 patch）
-	appVersion = "1.8.0"
+	appVersion = "1.8.1"
 	// windowTitle 窗口标题（含版本号，便于问题反馈时定位版本）
 	windowTitle = "Monster 怪物计数器 v" + appVersion
 	// floatingWindowTitle 浮窗进程窗口标题
@@ -225,10 +225,7 @@ func main() {
 			close(domReady)
 			logStartup("frontend dom ready (floating=%v, captureMirror=%v)", floatingOnly, captureMirror)
 			if captureMirror {
-				// 镜像看门狗已在 startCaptureMirrorServices 启动；此处再次幂等确认样式与离屏位置，禁止居中或 WindowShow
-				if err := floating.ConfigureCaptureMirrorWindow(); err != nil {
-					logStartup("OnDomReady ConfigureCaptureMirrorWindow err: %v", err)
-				}
+				// 镜像样式与位置统一由门控看门狗单写者维护；此处只读记录状态，禁止写样式或居中/WindowShow 干扰门控握手
 				logStartup("capture mirror window state: %s", windowutil.DescribeMainWindow())
 				return
 			}

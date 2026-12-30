@@ -289,8 +289,12 @@ const (
 	captureMirrorWindowTitle = windowTitle + "（采集镜像）"
 	// captureMirrorInstanceID 采集镜像子进程单实例标识（与原浮窗、主进程互不冲突）
 	captureMirrorInstanceID = "com.wails.monster-wails.capture-mirror"
-	// captureMirrorRetryDelay 采集镜像原生样式与离屏位置首次应用失败后的重试延迟
-	captureMirrorRetryDelay = 300 * time.Millisecond
+	// captureMirrorWatchInterval 门控事件探测与镜像双态样式同步节拍（保证门控响应及时）
+	captureMirrorWatchInterval = 100 * time.Millisecond
+	// captureMirrorHeartbeatCheckTicks 每多少个 100ms 节拍检查一次父进程与心跳（5 拍即 500ms，与原浮窗节奏一致）
+	captureMirrorHeartbeatCheckTicks = 5
+	// captureMirrorMaxGateOpenDuration 门控放行最长持续兜底时长（正常仅百毫秒级，消费端强杀未关门时超时自动收回隐藏态）
+	captureMirrorMaxGateOpenDuration = 3 * time.Second
 )
 
 var (
@@ -382,43 +386,74 @@ func (a *App) SetFloatingCaptureMirror(enabled bool) (types.Settings, error) {
 	return next, nil
 }
 
-// startCaptureMirrorServices 采集镜像子进程启动：应用普通非透明窗口样式并移至离屏，启动看门狗（不置顶、不居中、不恢复位置）
+// startCaptureMirrorServices 采集镜像子进程启动：先应用隐藏态样式并停靠零像素离屏点，启动单写者门控看门狗（失败由看门狗每拍自愈重试）
 func (a *App) startCaptureMirrorServices(ctx context.Context) {
-	if err := floating.ConfigureCaptureMirrorWindow(); err != nil {
+	if err := floating.ConfigureCaptureMirrorWindow(false); err != nil {
 		logStartup("ConfigureCaptureMirrorWindow initial err: %v", err)
-		time.AfterFunc(captureMirrorRetryDelay, func() {
-			if retryErr := floating.ConfigureCaptureMirrorWindow(); retryErr != nil {
-				logStartup("ConfigureCaptureMirrorWindow retry err: %v", retryErr)
-			}
-		})
 	}
 	go a.watchCaptureMirror(ctx)
 	logStartup("startCaptureMirrorServices done")
 }
 
-// watchCaptureMirror 采集镜像看门狗：守护父进程存活、主进程心跳与离屏位置/样式（幂等校正，无偏离不重绘）
+// watchCaptureMirror 采集镜像单写者看门狗：独占镜像样式与位置写入（稳态隐藏、门开临时放行 WGC），
+// 并以 500ms 节奏守护父进程存活与主进程心跳（超时退出避免孤儿离屏窗口）。
 func (a *App) watchCaptureMirror(ctx context.Context) {
-	ticker := time.NewTicker(floatingWatchInterval)
+	ticker := time.NewTicker(captureMirrorWatchInterval)
 	defer ticker.Stop()
+	var gate *floating.CaptureMirrorGate
+	defer func() { gate.Close() }()
 	parentPID := parentProcessID(os.Args[1:])
+	var gateOpenedAt time.Time
+	tickCount := 0
 	for {
 		select {
 		case <-a.stopSync:
 			return
 		case <-ticker.C:
-			if parentPID > 0 && !windowutil.IsProcessAlive(parentPID) {
-				logStartup("watchCaptureMirror: parent pid=%d exited, quitting mirror", parentPID)
-				quitApp(ctx)
-				return
+			tickCount++
+			if (tickCount-1)%captureMirrorHeartbeatCheckTicks == 0 {
+				// 主进程被任务管理器强杀时，0.5s 内直接退出镜像，避免残留离屏进程
+				if parentPID > 0 && !windowutil.IsProcessAlive(parentPID) {
+					logStartup("watchCaptureMirror: parent pid=%d exited, quitting mirror", parentPID)
+					quitApp(ctx)
+					return
+				}
+				runtimeState, err := a.store.LoadTimerState()
+				if err != nil || runtimeState == nil || time.Now().UnixMilli()-runtimeState.HeartbeatAt > heartbeatTimeoutMs {
+					logStartup("watchCaptureMirror: heartbeat timeout, quitting mirror")
+					quitApp(ctx)
+					return
+				}
 			}
-			runtimeState, err := a.store.LoadTimerState()
-			if err != nil || runtimeState == nil || time.Now().UnixMilli()-runtimeState.HeartbeatAt > heartbeatTimeoutMs {
-				logStartup("watchCaptureMirror: heartbeat timeout, quitting mirror")
-				quitApp(ctx)
-				return
+
+			nextGate, gateErr := floating.EnsureCaptureMirrorGate(gate)
+			gate = nextGate
+			gateOpen := gate.IsOpen()
+			if gateOpen {
+				if gateOpenedAt.IsZero() {
+					gateOpenedAt = time.Now()
+				} else if time.Since(gateOpenedAt) > captureMirrorMaxGateOpenDuration {
+					// 消费端被强杀未执行关门析构导致门常开时，由窗口侧兜底收回隐藏态
+					logStartup("watchCaptureMirror: gate open exceeded limit, force closing gate")
+					gate.CloseGateSignal()
+					gateOpenedAt = time.Time{}
+					gateOpen = false
+				}
+			} else {
+				gateOpenedAt = time.Time{}
 			}
-			if err := floating.ConfigureCaptureMirrorWindow(); err != nil {
-				logStartup("watchCaptureMirror keep offscreen err: %v", err)
+
+			cfgErr := floating.ConfigureCaptureMirrorWindow(gateOpen)
+			if gateOpen {
+				// 仅在放行样式写入且回读确认 TOOLWINDOW 已清除后才应答，确保 GameCast 建项瞬间样式已就绪
+				if cfgErr == nil {
+					gate.AckOpen()
+				}
+			} else {
+				gate.ResetAck()
+			}
+			if (cfgErr != nil || gateErr != nil) && tickCount%50 == 1 {
+				logStartup("watchCaptureMirror sync err: gateErr=%v, cfgErr=%v", gateErr, cfgErr)
 			}
 		}
 	}

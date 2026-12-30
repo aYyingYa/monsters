@@ -1,29 +1,52 @@
 package floating
 
+import "strconv"
+
 // #region 采集镜像窗口样式常量与纯函数
 
 const (
-	// wsExNoActivate 不激活窗口样式位（防止镜像窗抢占用户前台焦点）
+	// wsExNoActivate 不激活窗口样式位（隐藏态防止镜像窗抢占用户前台焦点；WGC 放行态需清除）
 	wsExNoActivate uintptr = 0x08000000
 	// wsExNoRedirectionBitmap 无重定向位图样式位（镜像窗必须清除以保留标准 DWM 重定向表面供 WGC 采集）
 	wsExNoRedirectionBitmap uintptr = 0x00200000
-	// CaptureMirrorOffscreenX 镜像窗离屏左上角 X 物理坐标（避开 -32000 最小化虚拟坐标）
+	// CaptureMirrorOffscreenX 镜像窗零像素完全离屏左上角 X 物理坐标（避开 -32000 最小化坐标与所有显示器区域）
 	CaptureMirrorOffscreenX = -10000
-	// CaptureMirrorOffscreenY 镜像窗离屏左上角 Y 物理坐标
+	// CaptureMirrorOffscreenY 镜像窗零像素完全离屏左上角 Y 物理坐标
 	CaptureMirrorOffscreenY = -10000
+	// captureMirrorGateOpenEventPrefix 通用 WGC 建项门控放行事件名前缀（仅协议命名空间，不含软件名；与 C++ mirror_wgc_gate.h 一致）
+	captureMirrorGateOpenEventPrefix = "Local\\WgcCaptureGate.Open."
+	// captureMirrorGateAckEventPrefix 通用 WGC 建项门控应答事件名前缀（与 C++ mirror_wgc_gate.h 一致）
+	captureMirrorGateAckEventPrefix = "Local\\WgcCaptureGate.Ack."
 )
 
-// captureMirrorStyle 计算镜像窗普通样式：保留 WS_POPUP|WS_VISIBLE 并剥除边框，确保非最小化可见状态
+// captureMirrorStyle 计算镜像窗普通样式：保留 WS_POPUP|WS_VISIBLE 并剥除边框（实测该形态可被 WGC 建项）
 func captureMirrorStyle(style uintptr) uintptr {
 	return stripWindowFrameStyle(style)
 }
 
-// captureMirrorExStyle 计算镜像窗扩展样式：保留 WS_EX_TOOLWINDOW（不进 Alt+Tab/任务栏），
-// 强制清除 WS_EX_LAYERED、WS_EX_TRANSPARENT、WS_EX_NOREDIRECTIONBITMAP，保证标准 DWM 重定向表面可被 WGC 句柄采集
-func captureMirrorExStyle(exStyle uintptr) uintptr {
+// captureMirrorWgcReadyExStyle 计算门控放行态扩展样式（供消费端调用 CreateForWindow 前的短暂窗口期）：
+// WGC 仅接受 Alt+Tab 常规窗口建项，必须临时清除 WS_EX_TOOLWINDOW 与 WS_EX_NOACTIVATE，
+// 同时确保 WS_EX_LAYERED、WS_EX_TRANSPARENT、WS_EX_NOREDIRECTIONBITMAP、WS_EX_APPWINDOW 不残留
+func captureMirrorWgcReadyExStyle(exStyle uintptr) uintptr {
+	return exStyle &^ (wsExToolWindow | wsExNoActivate | wsExLayered | wsExTransparent | wsExNoRedirectionBitmap | wsExAppWindow)
+}
+
+// captureMirrorHiddenExStyle 计算隐藏态扩展样式（镜像稳态）：
+// 恢复 WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE 隐藏 Alt+Tab/任务栏，同时清除分层、穿透与无重定向位图位
+func captureMirrorHiddenExStyle(exStyle uintptr) uintptr {
 	next := toToolWindowExStyle(exStyle) | wsExNoActivate
 	next &^= wsExLayered | wsExTransparent | wsExNoRedirectionBitmap
 	return next
+}
+
+// captureMirrorGateOpenEventName 生成绑定镜像 HWND 的门控放行命名事件名（小写十六进制，与 C++ 端逐字一致）
+func captureMirrorGateOpenEventName(hwnd uintptr) string {
+	return captureMirrorGateOpenEventPrefix + strconv.FormatUint(uint64(hwnd), 16)
+}
+
+// captureMirrorGateAckEventName 生成绑定镜像 HWND 的门控放行应答命名事件名（小写十六进制，与 C++ 端逐字一致）
+func captureMirrorGateAckEventName(hwnd uintptr) string {
+	return captureMirrorGateAckEventPrefix + strconv.FormatUint(uint64(hwnd), 16)
 }
 
 // #endregion

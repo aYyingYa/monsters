@@ -1,11 +1,13 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"os"
 	"os/exec"
 	"strings"
 	"testing"
+	"time"
 
 	"monster-wails/internal/domain"
 )
@@ -212,6 +214,34 @@ func TestCaptureMirrorWindowAppearance(t *testing.T) {
 	}
 	if captureMirrorBackgroundColour.A != 255 {
 		t.Errorf("镜像背景色必须不透明（A=255），实得 A=%d", captureMirrorBackgroundColour.A)
+	}
+}
+
+// TestWatchCaptureMirrorStopsOnSignal 验证门控看门狗收到停止信号即干净退出且不触发退出应用回调（不拉起真窗口）
+func TestWatchCaptureMirrorStopsOnSignal(t *testing.T) {
+	originalQuit := quitApp
+	quitCalls := 0
+	quitApp = func(context.Context) { quitCalls++ }
+	t.Cleanup(func() { quitApp = originalQuit })
+
+	app := newTestApp(t)
+	app.floatingOnly = true
+	app.stopSync = make(chan struct{})
+
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		app.watchCaptureMirror(context.Background())
+	}()
+	close(app.stopSync)
+
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("watchCaptureMirror 未在 2 秒内响应 stopSync 停止信号退出")
+	}
+	if quitCalls != 0 {
+		t.Errorf("主动停止看门狗不应触发 quitApp，实际调用 %d 次", quitCalls)
 	}
 }
 

@@ -21,6 +21,8 @@ func TestStripWindowFrameStyle(t *testing.T) {
 // #region 工具窗口与鼠标穿透扩展样式测试
 
 const (
+	// wsExNoRedirectionBitmap DirectComposition 无重定向位图扩展样式（测试保留位使用）
+	wsExNoRedirectionBitmap uintptr = 0x00200000
 	// wsExTopMost 置顶扩展样式位（测试无关位扰动使用）
 	wsExTopMost uintptr = 0x00000008
 )

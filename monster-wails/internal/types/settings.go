@@ -60,10 +60,8 @@ type Settings struct {
 	FloatingMode bool `json:"floatingMode"`
 	// FloatingClickThrough 浮窗鼠标穿透（开启后浮窗不响应鼠标事件）
 	FloatingClickThrough bool `json:"floatingClickThrough"`
-	// FloatingCaptureMirror 是否生成采集专用离屏镜像窗口（供 GameCast 等 WGC 工具句柄采集，人眼不可见）
-	FloatingCaptureMirror bool `json:"floatingCaptureMirror"`
-	// FloatingCaptureMirrorGreenScreen 采集镜像是否使用纯绿 #00FF00 键色底（供精细绿幕抠图，默认 false 保持深底）
-	FloatingCaptureMirrorGreenScreen bool `json:"floatingCaptureMirrorGreenScreen"`
+	// FrameStreamEnabled 是否启用应用帧直出（主进程前端渲染透明 RGBA 帧写共享内存供外部工具采集，不创建任何窗口）
+	FrameStreamEnabled bool `json:"frameStreamEnabled"`
 	// FloatingX 浮窗窗口左上角 X 坐标（未设置时 -1 表示使用默认居中）
 	FloatingX int `json:"floatingX"`
 	// FloatingY 浮窗窗口左上角 Y 坐标（未设置时 -1 表示使用默认居中）
@@ -78,10 +76,6 @@ type Settings struct {
 type WindowModeInfo struct {
 	// Floating 当前是否浮窗模式
 	Floating bool `json:"floating"`
-	// CaptureMirror 当前是否为采集专用离屏镜像窗口（前端据此渲染浮窗组件但使用纯色面板底）
-	CaptureMirror bool `json:"captureMirror"`
-	// CaptureMirrorGreenScreen 采集镜像当前是否使用纯绿键色底（前端据此叠加绿幕背景类）
-	CaptureMirrorGreenScreen bool `json:"captureMirrorGreenScreen"`
 	// Version 应用版本号
 	Version string `json:"version"`
 }

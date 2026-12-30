@@ -134,7 +134,7 @@ func findFloatingWindowHandle() (uintptr, error) {
 // 开启时同时设置 WS_EX_LAYERED | WS_EX_TRANSPARENT（微软 Window Features 规定分层窗带 TRANSPARENT 位才忽略形状与鼠标命中，
 // 单独 WS_EX_TRANSPARENT 不能跳过 WebView2 子窗口鼠标命中）；关闭时同时清除 WS_EX_TRANSPARENT 与 WS_EX_LAYERED。
 // 不调 SetLayeredWindowAttributes，避免把 DirectComposition 切为传统分层位图重定向破坏逐像素透明。
-// 注意：开启穿透的原浮窗自身带 LAYERED，不再作为 WGC 句柄采集目标（外部采集请用独立的采集镜像窗）。
+// 注意：开启穿透的原浮窗自身带 LAYERED，不宜直接句柄采集（外部采集请开启「采集帧直出」读取共享内存透明帧）。
 // 原生写入、刷新或回读校验失败时返回错误，供看门狗下一拍重试。
 func SetClickThrough(enabled bool) error {
 	hwnd, err := findFloatingWindowHandle()

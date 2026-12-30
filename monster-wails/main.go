@@ -32,7 +32,7 @@ var assets embed.FS
 
 const (
 	// appVersion 应用版本号（语义化版本：feat 升 minor、fix 升 patch）
-	appVersion = "1.8.6"
+	appVersion = "1.8.7"
 	// windowTitle 窗口标题（含版本号，便于问题反馈时定位版本）
 	windowTitle = "Monster 怪物计数器 v" + appVersion
 	// floatingWindowTitle 浮窗进程窗口标题
@@ -43,16 +43,11 @@ const (
 	floatingInstanceID = "com.wails.monster-wails.floating"
 	// webviewDataDirName WebView2 用户数据根目录名（主/浮窗进程使用独立子目录，避免 Windows 下目录锁冲突）
 	webviewDataDirName = "monster"
-	// captureMirrorWebviewSubDir 采集镜像进程独立 WebView2 用户数据子目录名
-	captureMirrorWebviewSubDir = "webview2-capture-mirror"
 	// windowWidth 主窗口初始宽度
 	windowWidth = 1100
 	// windowHeight 主窗口初始高度
 	windowHeight = 800
 )
-
-// captureMirrorBackgroundColour 镜像窗不透明深色底 #12141a（必须与前端 index.less 的 body.floating-capture-mirror 色值一致，A 必须 255）
-var captureMirrorBackgroundColour = &options.RGBA{R: 18, G: 20, B: 26, A: 255}
 
 // #endregion
 
@@ -116,51 +111,30 @@ func resolveWebviewDataPath(floatingOnly bool) string {
 	return filepath.Join(configDir, webviewDataDirName, subDir)
 }
 
-// resolveCaptureMirrorWebviewDataPath 返回采集镜像进程独立的 WebView2 用户数据目录（避免与主进程、原浮窗目录互锁）
-func resolveCaptureMirrorWebviewDataPath() string {
-	configDir, err := os.UserConfigDir()
-	if err != nil {
-		return ""
-	}
-	return filepath.Join(configDir, webviewDataDirName, captureMirrorWebviewSubDir)
-}
-
 // #endregion
 
 func main() {
-	captureMirror := isCaptureMirrorProcess()
-	floatingOnly := isFloatingProcess() || captureMirror
+	floatingOnly := isFloatingProcess()
 	initStartupLog(floatingOnly)
 	defer logStartupPanic()
 	notify.SetLogger(logStartup)
 	logStartup("newApp begin")
 	var app *App
-	if captureMirror {
-		app = NewCaptureMirrorApp()
-	} else if floatingOnly {
+	if floatingOnly {
 		app = NewFloatingApp()
 	} else {
 		app = NewApp()
 	}
 	webviewDataPath := resolveWebviewDataPath(floatingOnly)
 	windowConfig := windowOptionsFor(floatingOnly)
-	if captureMirror {
-		webviewDataPath = resolveCaptureMirrorWebviewDataPath()
-		// 宽高沿用 windowOptionsFor(floatingOnly=true) 的 340×240，与原浮窗完全一致，仅覆盖窗口标题
-		windowConfig.Title = captureMirrorWindowTitle
-	}
 	logStartup("newApp done, before wails.Run (webviewDataPath=%s)", webviewDataPath)
 
-	// 主窗口用深色背景避免启动白闪；原浮窗全透明仅显示文字；采集镜像用不透明 #12141a 保证 WGC 句柄可抓
+	// 主窗口用深色背景避免启动白闪；原浮窗全透明仅显示文字
 	backgroundColour := &options.RGBA{R: 18, G: 18, B: 18, A: 1}
 	instanceID := mainInstanceID
 	if floatingOnly {
 		backgroundColour = &options.RGBA{R: 0, G: 0, B: 0, A: 0}
 		instanceID = floatingInstanceID
-	}
-	if captureMirror {
-		backgroundColour = captureMirrorBackgroundColour
-		instanceID = captureMirrorInstanceID
 	}
 
 	// WebView2 预检：wails.Run 内部的 chromium.Embed 失败时仅写 stdout 并退出/死等，提前检测并记录日志、弹窗引导
@@ -196,12 +170,7 @@ func main() {
 		OnStartup:        app.startup,
 		OnDomReady: func(ctx context.Context) {
 			close(domReady)
-			logStartup("frontend dom ready (floating=%v, captureMirror=%v)", floatingOnly, captureMirror)
-			if captureMirror {
-				// 镜像样式与位置统一由门控看门狗单写者维护；此处只读记录状态，禁止写样式或居中/WindowShow 干扰门控握手
-				logStartup("capture mirror window state: %s", windowutil.DescribeMainWindow())
-				return
-			}
+			logStartup("frontend dom ready (floating=%v)", floatingOnly)
 			if !floatingOnly {
 				runtime.WindowCenter(ctx)
 				runtime.WindowShow(ctx)
@@ -229,14 +198,14 @@ func main() {
 		},
 		Windows: &windows.Options{
 			Messages:                          buildWindowsMessages(),
-			WebviewIsTransparent:              floatingOnly && !captureMirror,
-			WindowIsTranslucent:               floatingOnly && !captureMirror,
+			WebviewIsTransparent:              floatingOnly,
+			WindowIsTranslucent:               floatingOnly,
 			BackdropType:                      windows.None,
 			DisableFramelessWindowDecorations: floatingOnly,
 			WebviewUserDataPath:               webviewDataPath,
 		},
 		Mac: &mac.Options{
-			WebviewIsTransparent: floatingOnly && !captureMirror,
+			WebviewIsTransparent: floatingOnly,
 			Appearance:           mac.NSAppearanceNameDarkAqua,
 		},
 	})

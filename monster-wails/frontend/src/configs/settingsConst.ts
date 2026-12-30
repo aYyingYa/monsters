@@ -18,12 +18,22 @@ export const
   CLOSE_MODAL_TITLE = "关闭 Monster 怪物计数器",
   /** 默认系统通知横幅自动收起时长（毫秒） */
   DEFAULT_NOTIFY_DURATION_MS = 800,
-  /** 镜像子进程同步绿幕底色开关的事件名（与 Go 侧 floating.go 常量一致） */
-  EVENT_CAPTURE_MIRROR_GREEN_SCREEN = "app:capture-mirror-green-screen",
+  /** 主进程推送采集帧捕获节拍的事件名（与 Go 侧 frame_emitter.go 常量一致） */
+  EVENT_CAPTURE_FRAME_TICK = "app:capture-frame-tick",
   /** 请求前端弹出关闭行为确认框的事件名（与 Go 侧一致） */
   EVENT_CLOSE_REQUESTED = "app:close-requested",
   /** 快捷键切换是否在本世界后同步表单的事件名（与 Go 侧一致） */
   EVENT_WORLD_TOGGLED = "app:world-toggled",
+  /** 采集帧画布 CSS 高度（像素，与原浮窗一致） */
+  FRAME_CAPTURE_CSS_HEIGHT = 240,
+  /** 采集帧画布 CSS 宽度（像素，与原浮窗一致） */
+  FRAME_CAPTURE_CSS_WIDTH = 340,
+  /** 采集帧画布像素倍率（提高 GameCast 显示清晰度） */
+  FRAME_CAPTURE_PIXEL_RATIO = 2,
+  /** 采集帧推送失败日志节流间隔（毫秒） */
+  FRAME_ERROR_LOG_THROTTLE_MS = 5000,
+  /** 采集帧直出设置状态轮询间隔（毫秒，供设置页改动或外部修改设置后自动启停） */
+  FRAME_SETTINGS_POLL_INTERVAL_MS = 2000,
   /** 筛选确认按钮文案 */
   FILTER_CONFIRM_TEXT = "确定",
   /** 筛选重置按钮文案 */
@@ -42,14 +52,12 @@ export const
   SETTINGS_CLOSE_EXTRA = "未开启「记住选择」时，每次点击主窗口关闭按钮都会弹出行为选择；隐藏至托盘后可通过托盘图标恢复主窗口",
   /** 设置页-记住关闭行为开关标签 */
   SETTINGS_CLOSE_REMEMBER_LABEL = "记住选择",
-  /** 设置页-生成采集镜像窗开关标签 */
-  SETTINGS_FLOATING_CAPTURE_MIRROR_LABEL = "生成采集镜像窗（离屏不可见，供 GameCast 采集）",
-  /** 设置页-采集镜像绿幕底色开关标签 */
-  SETTINGS_FLOATING_CAPTURE_MIRROR_GREEN_LABEL = "采集镜像绿幕底色（精细抠图推荐）",
+  /** 设置页-应用帧直出开关标签 */
+  SETTINGS_FRAME_STREAM_LABEL = "应用帧直出（透明 RGBA 帧供 GameCast 采集）",
   /** 设置页-浮窗鼠标穿透开关标签 */
   SETTINGS_FLOATING_CLICK_THROUGH_LABEL = "鼠标穿透",
   /** 设置页-浮窗模式补充说明 */
-  SETTINGS_FLOATING_EXTRA = "开启后显示独立置顶小窗（不重启主程序），可按住左键拖动；穿透开启后原浮窗不拦截鼠标（穿透态原浮窗含分层样式不宜句柄采集，外部采集请用「采集镜像窗」）",
+  SETTINGS_FLOATING_EXTRA = "开启后显示独立置顶小窗（不重启主程序），可按住左键拖动；穿透开启后原浮窗含分层样式不被 WGC 句柄采集，外部采集请开启「应用帧直出」并在 GameCast 采集模式选「应用帧直出」",
   /** 设置页-浮窗模式开关标签 */
   SETTINGS_FLOATING_LABEL = "浮窗模式",
   /** 设置页-浮窗位置重置成功提示 */

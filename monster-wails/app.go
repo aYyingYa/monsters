@@ -16,6 +16,7 @@ import (
 
 	"monster-wails/internal/domain"
 	"monster-wails/internal/floating"
+	"monster-wails/internal/framebus"
 	"monster-wails/internal/hotkey"
 	"monster-wails/internal/notify"
 	"monster-wails/internal/storage"
@@ -113,14 +114,10 @@ type App struct {
 	floatingMu sync.Mutex
 	// floatingCmd 浮窗子进程句柄（仅主进程持有）
 	floatingCmd *exec.Cmd
-	// captureMirror 是否为离屏采集镜像子进程
-	captureMirror bool
-	// mirrorGreenScreen 采集镜像绿幕底色当前生效状态（镜像子进程看门狗写、GetWindowMode 前端读）
-	mirrorGreenScreen atomic.Bool
-	// mirrorMu 采集镜像子进程句柄互斥锁
-	mirrorMu sync.Mutex
-	// mirrorCmd 采集镜像子进程句柄（仅主进程持有）
-	mirrorCmd *exec.Cmd
+	// frameWriterMu 采集帧共享内存写入器互斥锁
+	frameWriterMu sync.Mutex
+	// frameWriter 采集帧共享内存写入器（仅主进程按需懒创建）
+	frameWriter framebus.FrameWriter
 	// stopOnce 停止信号幂等关闭
 	stopOnce sync.Once
 	// stopSync 心跳与看门狗停止信号
@@ -155,13 +152,6 @@ func NewApp() *App {
 // NewFloatingApp 创建浮窗子进程应用实例（复用同一存储与绑定层）
 func NewFloatingApp() *App {
 	return newApp(true)
-}
-
-// NewCaptureMirrorApp 创建采集镜像子进程应用实例（复用浮窗子进程的数据只读与关闭清理语义）
-func NewCaptureMirrorApp() *App {
-	app := newApp(true)
-	app.captureMirror = true
-	return app
 }
 
 // newApp 按进程角色构造应用实例
@@ -275,11 +265,7 @@ func (a *App) notifyLimitIfReached(date string, monsterType types.MonsterType) {
 // startup Wails 启动回调，保存运行时上下文并按进程角色启动服务
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
-	logStartup("OnStartup enter (floating=%v, captureMirror=%v)", a.floatingOnly, a.captureMirror)
-	if a.captureMirror {
-		a.startCaptureMirrorServices(ctx)
-		return
-	}
+	logStartup("OnStartup enter (floating=%v)", a.floatingOnly)
 	if a.floatingOnly {
 		a.startFloatingServices(ctx)
 		logStartup("startFloatingServices done")
@@ -308,11 +294,12 @@ func (a *App) startup(ctx context.Context) {
 	}()
 }
 
-// shutdown Wails 关闭回调（兜底停止心跳、浮窗子进程并移除托盘图标）
+// shutdown Wails 关闭回调（兜底停止心跳、释放采集帧共享内存映射、停止浮窗子进程并移除托盘图标）
 func (a *App) shutdown(ctx context.Context) {
 	logStartup("OnShutdown called")
 	tray.Stop()
 	a.stopServices()
+	a.closeFrameWriter()
 }
 
 // cleanupBeforeQuit 退出应用前停止心跳、浮窗子进程、全局快捷键并移除托盘图标
@@ -1032,6 +1019,9 @@ func (a *App) SaveSettings(next types.Settings) (types.Settings, error) {
 	if err := a.store.SaveSettings(validated); err != nil {
 		return types.Settings{}, err
 	}
+	if !validated.FrameStreamEnabled {
+		a.closeFrameWriter()
+	}
 	return validated, nil
 }
 
@@ -1181,12 +1171,7 @@ func (a *App) toggleWorldBySnapshot() {
 
 // GetWindowMode 窗口模式信息（前端启动时确定渲染形态：浮窗子进程渲染浮窗，主进程渲染主界面）
 func (a *App) GetWindowMode() types.WindowModeInfo {
-	return types.WindowModeInfo{
-		Floating:                 a.floatingOnly,
-		CaptureMirror:            a.captureMirror,
-		CaptureMirrorGreenScreen: a.mirrorGreenScreen.Load(),
-		Version:                  appVersion,
-	}
+	return types.WindowModeInfo{Floating: a.floatingOnly, Version: appVersion}
 }
 
 // SetFloatingMode 开启或关闭独立浮窗子进程（无需重启主程序）
@@ -1219,7 +1204,7 @@ func (a *App) SetFloatingMode(enabled bool) (string, error) {
 	return messageFloatingEnabled, nil
 }
 
-// SetFloatingClickThrough 设置桌面原浮窗鼠标穿透（浮窗进程看门狗检测设置变更后原生生效；镜像进程跳过穿透避免分层样式污染 WGC 采集）
+// SetFloatingClickThrough 设置桌面原浮窗鼠标穿透（浮窗进程看门狗检测设置变更后原生生效）
 func (a *App) SetFloatingClickThrough(enabled bool) (types.Settings, error) {
 	a.syncFloatingPositionFromDisk()
 	a.settingsMu.Lock()
@@ -1229,7 +1214,7 @@ func (a *App) SetFloatingClickThrough(enabled bool) (types.Settings, error) {
 	if err := a.store.SaveSettings(next); err != nil {
 		return types.Settings{}, err
 	}
-	if a.floatingOnly && !a.captureMirror {
+	if a.floatingOnly {
 		if err := floating.SetClickThrough(enabled); err != nil {
 			return types.Settings{}, err
 		}

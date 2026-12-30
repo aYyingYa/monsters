@@ -13,8 +13,7 @@ vi.mock("../../services/wailsBridge", () => ({
   onUpdateAvailable: vi.fn(),
   onUpdateProgress: vi.fn(),
   saveDishConfig: vi.fn(),
-  setFloatingCaptureMirror: vi.fn(),
-  setFloatingCaptureMirrorGreenScreen: vi.fn(),
+  setFrameStreamEnabled: vi.fn(),
 }));
 
 import {
@@ -30,9 +29,9 @@ const
   BASE_SETTINGS: AppSettings = {
     autoCheckUpdate: true,
     closeAction: "tray",
-    floatingCaptureMirror: false,
     floatingClickThrough: false,
     floatingMode: false,
+    frameStreamEnabled: false,
     hotkeys: {},
     ignoredUpdateVersion: "",
     notifyDurationMs: 800,

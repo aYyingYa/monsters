@@ -8,9 +8,9 @@ export const
   SETTINGS_FIXTURE: AppSettings = {
     autoCheckUpdate: true,
     closeAction: "tray",
-    floatingCaptureMirror: false,
     floatingClickThrough: false,
     floatingMode: true,
+    frameStreamEnabled: false,
     hotkeys: { timerStart: "F1", timerStop: "F2" },
     ignoredUpdateVersion: "",
     notifyDurationMs: 800,

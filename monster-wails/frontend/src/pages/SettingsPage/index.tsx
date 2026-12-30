@@ -15,8 +15,7 @@ import {
   SETTINGS_VERSION_PREFIX,
 } from "../../configs";
 import { Button, Card, Space, Spin, Switch, Typography } from "antd";
-import CaptureMirrorRow from "./CaptureMirrorRow";
-import CaptureMirrorGreenScreenRow from "./CaptureMirrorGreenScreenRow";
+import FrameStreamRow from "./FrameStreamRow";
 import CloseBehaviorCard from "./CloseBehaviorCard";
 import DishSettingsCard from "./DishSettingsCard";
 import { HOTKEY_ROWS, NOTIFY_SWITCH_ROWS } from "./settingsRowsConst";
@@ -225,12 +224,8 @@ const SettingsPage: React.FC = () => {
               }}
             />
           </div>
-          <CaptureMirrorRow
-            checked={settings.floatingCaptureMirror}
-            onSaved={setSettings}
-          />
-          <CaptureMirrorGreenScreenRow
-            checked={Boolean(settings.floatingCaptureMirrorGreenScreen)}
+          <FrameStreamRow
+            checked={settings.frameStreamEnabled}
             onSaved={setSettings}
           />
           <div className={styles.switchRow}>

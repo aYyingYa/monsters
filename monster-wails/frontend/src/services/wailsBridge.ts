@@ -47,7 +47,7 @@ export {
   previewGuajidiImport,
 } from "./bridge/transferBridge";
 export {
-  onCaptureMirrorGreenScreen,
+  onCaptureFrameTick,
   onCloseRequested,
   onUpdateAvailable,
   onUpdateProgress,
@@ -66,11 +66,11 @@ export {
   getWindowMode,
   getWindowPosition,
   hideMainWindow,
+  pushCaptureFrame,
   resetFloatingPosition,
   saveSettings,
   setActiveDate,
-  setFloatingCaptureMirror,
-  setFloatingCaptureMirrorGreenScreen,
+  setFrameStreamEnabled,
   setFloatingClickThrough,
   setFloatingMode,
   setTimerFormSnapshot,

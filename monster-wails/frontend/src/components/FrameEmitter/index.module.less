@@ -1,0 +1,16 @@
+// 屏幕外正常排版宿主：脱离可视区域但不隐藏（display:none 会导致 html-to-image 无法排版），不影响主界面布局
+.host {
+  position: fixed;
+  left: -10000px;
+  top: 0;
+  z-index: -1;
+  width: 340px;
+  height: 240px;
+  pointer-events: none;
+}
+
+.captureBox {
+  width: 340px;
+  height: 240px;
+  background: transparent;
+}

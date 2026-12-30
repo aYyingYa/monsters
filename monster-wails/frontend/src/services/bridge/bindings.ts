@@ -81,8 +81,10 @@ interface WailsAppBindings {
   SaveSettings: (settings: AppSettings) => Promise<AppSettings>;
   GetWindowMode: () => Promise<WindowModeInfo>;
   SetFloatingMode: (enabled: boolean) => Promise<string>;
-  SetFloatingCaptureMirror: (enabled: boolean) => Promise<AppSettings>;
-  SetFloatingCaptureMirrorGreenScreen: (enabled: boolean) => Promise<AppSettings>;
+  /** 设置是否启用应用帧直出（主进程前端渲染透明 RGBA 帧写共享内存供外部工具采集） */
+  SetFrameStreamEnabled: (enabled: boolean) => Promise<AppSettings>;
+  /** 推送一帧非预乘 RGBA8 像素（Base64）到主进程写入共享内存 */
+  PushCaptureFrame: (width: number, height: number, rgbaBase64: string) => Promise<void>;
   SetFloatingClickThrough: (enabled: boolean) => Promise<AppSettings>;
   HideMainWindow: (remember: boolean) => Promise<void>;
   ConfirmQuit: (remember: boolean) => Promise<void>;

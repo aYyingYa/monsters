@@ -32,19 +32,20 @@ export const getSettings = (): Promise<AppSettings> => getBindings().GetSettings
    */
   setFloatingMode = (enabled: boolean): Promise<string> => getBindings().SetFloatingMode(enabled),
   /**
-   * 设置是否生成采集专用离屏镜像窗口（主进程立即拉起或关闭镜像子进程）
+   * 设置是否启用应用帧直出（主进程前端渲染透明 RGBA 帧写共享内存供外部工具采集，不创建任何窗口）
    * @param enabled 是否开启
    * @returns 更新后的应用设置
    */
-  setFloatingCaptureMirror = (enabled: boolean): Promise<AppSettings> =>
-    getBindings().SetFloatingCaptureMirror(enabled),
+  setFrameStreamEnabled = (enabled: boolean): Promise<AppSettings> =>
+    getBindings().SetFrameStreamEnabled(enabled),
   /**
-   * 设置采集镜像是否使用纯绿 #00FF00 键色底（供绿幕精细抠图）
-   * @param enabled 是否开启绿幕底色
-   * @returns 更新后的应用设置
+   * 推送一帧非预乘 RGBA8 像素到主进程写入共享内存（预乘由 Go 侧完成）
+   * @param width 帧宽度（像素）
+   * @param height 帧高度（像素）
+   * @param rgbaBase64 非预乘 RGBA8 像素字节的 Base64 编码
    */
-  setFloatingCaptureMirrorGreenScreen = (enabled: boolean): Promise<AppSettings> =>
-    getBindings().SetFloatingCaptureMirrorGreenScreen(enabled),
+  pushCaptureFrame = (width: number, height: number, rgbaBase64: string): Promise<void> =>
+    getBindings().PushCaptureFrame(width, height, rgbaBase64),
   /**
    * 设置浮窗鼠标穿透
    * @param enabled 是否开启穿透

@@ -2,6 +2,21 @@
 
 本文件记录 Monster 怪物计数器桌面版的版本变更历史，版本号遵循语义化版本规范（`feat` 升 minor、`fix` 升 patch）。
 
+## [1.8.7] - 2026-12-30
+
+### 新增
+- 新增「应用帧直出」采集输出方式（设置页开关「应用帧直出（透明 RGBA 帧供 GameCast 采集）」，持久化字段 `frameStreamEnabled`）：主进程在屏幕外 DOM 宿主中渲染与原桌面浮窗完全相同的 `<FloatingPanel />` 组件，用项目既有 `html-to-image` 的 `toCanvas`（像素倍率 2，输出 `680×480` 像素、`skipFonts` 透明画布）直接生成带原生 Alpha 的 RGBA 像素；Canvas 2D 灰度抗锯齿无 ClearType 彩边，不抠绿幕、不色键抠图即可得到干净透明底文字。前端按 FNV-1a 像素哈希去重，仅在画面像素变化时才 Base64 推送至主进程 Go。
+- 主进程 Go 将像素预乘后写入 Windows 命名共享内存（通用协议映射名 `Local\ExtRgbaBus.Map.default`）：双槽缓冲 + seqlock 序号保护防读写撕裂，预乘 RGBA8 字节序与 D3D11 `R8G8B8A8_UNORM` 1:1 对应。采用「像素序号与存活心跳分离」设计：画面像素不变不重传像素、序号不推进，但主进程只要开关开启就每 200ms 原子递增全局头 `heartbeat` 存活计数，静态计时画面在接收端永久稳定显示不闪；开关关闭（含整页保存关闭）或进程退出时释放映射句柄与视图。
+
+### 移除（旧镜像方案干净剥离）
+- 彻底删除离屏采集镜像子进程（`--capture-mirror` 启动参数、单实例 ID、独立 WebView2 目录与后台进程拉起/看门狗）：不再创建任何镜像窗口，Alt+Tab、任务栏、托盘缩略图与桌面三处均不存在镜像窗口。
+- 彻底删除为 WGC 硬抓隐藏窗口而引入的门控协议代码（门控命名事件、租约互斥体、双态 `TOOLWINDOW` 切换看门狗）、COM `ITaskbarList::DeleteTab` 任务栏删除逻辑（实测该调用会把窗口移出 Shell 任务列表导致 WGC `CreateForWindow` 返回 `0x80070057`）与采集镜像绿幕底色开关/深底绿幕 CSS 类及相关测试。
+- 原桌面浮窗（`--floating`）与 `v1.8.5` 修复后的鼠标穿透（`WS_EX_LAYERED | WS_EX_TRANSPARENT` 双位）保持不变。
+
+### 搭配与升级说明
+- **搭配 GameCast `v1.0.2` 及以上版本使用**：Monster 设置页开启「应用帧直出」（默认共享内存通道 `default`）；GameCast 采集模式选择「应用帧直出」（应用帧通道默认 `default`），显示模式按需选「全屏」或「窗口」，开启「背景透明」并勾「背景透明」后原生自动采信源 Alpha 直接叠加透明文字（无需勾选色键抠除）。若只想采桌面可见窗口也可用 GameCast 的「WGC 直出」或「显示器矩阵」模式。
+- **诚实验证边界**：本版本在 macOS 完成 Go 单测（含 `framebus` `-race` 并发检测）、双平台 `go vet`、Windows 目标交叉编译、前端 ESLint/TS/vitest 与三端构建打包；Windows 实机 WebView2 隐藏/托盘状态下持续 Canvas 出帧与跨进程共享内存联调效果以 Windows 真机运行验证为准。
+
 ## [1.8.6] - 2026-12-30
 
 ### 修复

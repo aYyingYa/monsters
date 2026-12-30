@@ -41,17 +41,9 @@ export interface UpdateSettingsCardProps {
 /** 通知开关字段名（与 AppSettings 键一一对应） */
 export type NotifySwitchField = "notifyOnHotkey" | "notifyOnTimerEnd" | "notifyOnLimitReached";
 
-/** 采集镜像窗开关行属性 */
-export interface CaptureMirrorRowProps {
-  /** 当前是否开启采集镜像窗 */
-  checked: boolean;
-  /** 保存成功后的设置更新回调 */
-  onSaved: (next: AppSettings) => void;
-}
-
-/** 采集镜像绿幕底色开关行属性 */
-export interface CaptureMirrorGreenScreenRowProps {
-  /** 当前是否开启绿幕底色 */
+/** 应用帧直出开关行属性 */
+export interface FrameStreamRowProps {
+  /** 当前是否开启应用帧直出 */
   checked: boolean;
   /** 保存成功后的设置更新回调 */
   onSaved: (next: AppSettings) => void;

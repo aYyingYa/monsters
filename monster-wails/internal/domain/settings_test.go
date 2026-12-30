@@ -264,3 +264,18 @@ func TestIsLimitReached(t *testing.T) {
 }
 
 // #endregion
+
+// TestMergeSettingsFloatingCaptureMirrorGreenScreen 验证绿幕底色开关默认关闭且按磁盘存储值合并
+func TestMergeSettingsFloatingCaptureMirrorGreenScreen(t *testing.T) {
+	if DefaultSettings().FloatingCaptureMirrorGreenScreen {
+		t.Error("默认不应开启采集镜像绿幕底色")
+	}
+	merged := MergeSettings(types.Settings{FloatingCaptureMirrorGreenScreen: true})
+	if !merged.FloatingCaptureMirrorGreenScreen {
+		t.Error("磁盘开启绿幕底色后 MergeSettings 应保持 true")
+	}
+	mergedOff := MergeSettings(types.Settings{FloatingCaptureMirrorGreenScreen: false})
+	if mergedOff.FloatingCaptureMirrorGreenScreen {
+		t.Error("磁盘关闭绿幕底色后 MergeSettings 应保持 false")
+	}
+}

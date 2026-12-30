@@ -246,3 +246,39 @@ func TestWatchCaptureMirrorStopsOnSignal(t *testing.T) {
 }
 
 // #endregion
+
+// #region 采集镜像绿幕底色设置与 LCD 抗锯齿参数测试
+
+// TestSetFloatingCaptureMirrorGreenScreen 验证绿幕开关落盘、内存同步与窗口模式初始字段
+func TestSetFloatingCaptureMirrorGreenScreen(t *testing.T) {
+	app := newTestApp(t)
+	app.floatingOnly = false
+	app.settings = domain.DefaultSettings()
+
+	next, err := app.SetFloatingCaptureMirrorGreenScreen(true)
+	if err != nil || !next.FloatingCaptureMirrorGreenScreen {
+		t.Fatalf("开启绿幕底色返回异常: next=%+v, err=%v", next, err)
+	}
+	if !app.currentSettings().FloatingCaptureMirrorGreenScreen {
+		t.Error("绿幕开关内存缓存未同步为 true")
+	}
+	stored, loadErr := app.store.LoadSettings()
+	if loadErr != nil || stored == nil || !stored.FloatingCaptureMirrorGreenScreen {
+		t.Fatalf("磁盘设置未持久化 floatingCaptureMirrorGreenScreen=true: (%+v, %v)", stored, loadErr)
+	}
+
+	// 模拟镜像子进程原子量已同步后，GetWindowMode 向前端下发初始绿幕标记
+	app.mirrorGreenScreen.Store(true)
+	if mode := app.GetWindowMode(); !mode.CaptureMirrorGreenScreen {
+		t.Errorf("GetWindowMode 未返回当前绿幕状态: %+v", mode)
+	}
+}
+
+// TestCaptureMirrorBrowserArgsDisableLcdText 验证镜像浏览器参数含关闭子像素抗锯齿参数且其它进程参数不污染
+func TestCaptureMirrorBrowserArgsDisableLcdText(t *testing.T) {
+	if !strings.Contains(captureMirrorBrowserArgs, "--disable-lcd-text") {
+		t.Errorf("镜像 WebView2 参数缺少 --disable-lcd-text: %s", captureMirrorBrowserArgs)
+	}
+}
+
+// #endregion

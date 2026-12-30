@@ -21,6 +21,7 @@ import {
   listDates,
   loadHistory,
   loadMonsters,
+  onCaptureMirrorGreenScreen,
   onCloseRequested,
   onUpdateAvailable,
   onUpdateProgress,
@@ -43,6 +44,7 @@ vi.mock("./services/wailsBridge", () => ({
   listDates: vi.fn(),
   loadHistory: vi.fn(),
   loadMonsters: vi.fn(),
+  onCaptureMirrorGreenScreen: vi.fn(),
   onCloseRequested: vi.fn(),
   onUpdateAvailable: vi.fn(),
   onUpdateProgress: vi.fn(),
@@ -103,6 +105,7 @@ const
   setupRuntimeMocks = (): void => {
     vi.mocked(getWindowMode).mockResolvedValue({ floating: false, version: "1.3.4" });
     vi.mocked(getSettings).mockResolvedValue(SETTINGS_FIXTURE);
+    vi.mocked(onCaptureMirrorGreenScreen).mockReturnValue(unsubscribe);
     vi.mocked(onCloseRequested).mockReturnValue(unsubscribe);
     vi.mocked(onUpdateAvailable).mockReturnValue(unsubscribe);
     vi.mocked(onUpdateProgress).mockReturnValue(unsubscribe);

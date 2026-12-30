@@ -16,6 +16,7 @@ import {
 } from "../../configs";
 import { Button, Card, Space, Spin, Switch, Typography } from "antd";
 import CaptureMirrorRow from "./CaptureMirrorRow";
+import CaptureMirrorGreenScreenRow from "./CaptureMirrorGreenScreenRow";
 import CloseBehaviorCard from "./CloseBehaviorCard";
 import DishSettingsCard from "./DishSettingsCard";
 import { HOTKEY_ROWS, NOTIFY_SWITCH_ROWS } from "./settingsRowsConst";
@@ -226,6 +227,10 @@ const SettingsPage: React.FC = () => {
           </div>
           <CaptureMirrorRow
             checked={settings.floatingCaptureMirror}
+            onSaved={setSettings}
+          />
+          <CaptureMirrorGreenScreenRow
+            checked={Boolean(settings.floatingCaptureMirrorGreenScreen)}
             onSaved={setSettings}
           />
           <div className={styles.switchRow}>

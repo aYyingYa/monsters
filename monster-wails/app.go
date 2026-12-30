@@ -115,6 +115,8 @@ type App struct {
 	floatingCmd *exec.Cmd
 	// captureMirror 是否为离屏采集镜像子进程
 	captureMirror bool
+	// mirrorGreenScreen 采集镜像绿幕底色当前生效状态（镜像子进程看门狗写、GetWindowMode 前端读）
+	mirrorGreenScreen atomic.Bool
 	// mirrorMu 采集镜像子进程句柄互斥锁
 	mirrorMu sync.Mutex
 	// mirrorCmd 采集镜像子进程句柄（仅主进程持有）
@@ -1179,7 +1181,12 @@ func (a *App) toggleWorldBySnapshot() {
 
 // GetWindowMode 窗口模式信息（前端启动时确定渲染形态：浮窗子进程渲染浮窗，主进程渲染主界面）
 func (a *App) GetWindowMode() types.WindowModeInfo {
-	return types.WindowModeInfo{Floating: a.floatingOnly, CaptureMirror: a.captureMirror, Version: appVersion}
+	return types.WindowModeInfo{
+		Floating:                 a.floatingOnly,
+		CaptureMirror:            a.captureMirror,
+		CaptureMirrorGreenScreen: a.mirrorGreenScreen.Load(),
+		Version:                  appVersion,
+	}
 }
 
 // SetFloatingMode 开启或关闭独立浮窗子进程（无需重启主程序）

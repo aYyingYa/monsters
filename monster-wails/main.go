@@ -33,7 +33,7 @@ var assets embed.FS
 
 const (
 	// appVersion 应用版本号（语义化版本：feat 升 minor、fix 升 patch）
-	appVersion = "1.8.2"
+	appVersion = "1.8.3"
 	// windowTitle 窗口标题（含版本号，便于问题反馈时定位版本）
 	windowTitle = "Monster 怪物计数器 v" + appVersion
 	// floatingWindowTitle 浮窗进程窗口标题
@@ -48,8 +48,8 @@ const (
 	captureMirrorWebviewSubDir = "webview2-capture-mirror"
 	// webview2BrowserArgsEnv WebView2 官方支持的附加浏览器参数环境变量名
 	webview2BrowserArgsEnv = "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"
-	// captureMirrorBrowserArgs 镜像离屏持续出帧所需的防遮挡/防后台节流参数
-	captureMirrorBrowserArgs = "--disable-backgrounding-occluded-windows --disable-renderer-backgrounding --disable-background-timer-throttling"
+	// captureMirrorBrowserArgs 镜像离屏持续出帧防遮挡/防后台节流及关闭子像素抗锯齿（去色键彩边）参数
+	captureMirrorBrowserArgs = "--disable-backgrounding-occluded-windows --disable-renderer-backgrounding --disable-background-timer-throttling --disable-lcd-text"
 	// windowWidth 主窗口初始宽度
 	windowWidth = 1100
 	// windowHeight 主窗口初始高度

@@ -39,6 +39,13 @@ export const getSettings = (): Promise<AppSettings> => getBindings().GetSettings
   setFloatingCaptureMirror = (enabled: boolean): Promise<AppSettings> =>
     getBindings().SetFloatingCaptureMirror(enabled),
   /**
+   * 设置采集镜像是否使用纯绿 #00FF00 键色底（供绿幕精细抠图）
+   * @param enabled 是否开启绿幕底色
+   * @returns 更新后的应用设置
+   */
+  setFloatingCaptureMirrorGreenScreen = (enabled: boolean): Promise<AppSettings> =>
+    getBindings().SetFloatingCaptureMirrorGreenScreen(enabled),
+  /**
    * 设置浮窗鼠标穿透
    * @param enabled 是否开启穿透
    * @returns 更新后的应用设置

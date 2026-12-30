@@ -2,6 +2,13 @@
 
 本文件记录 Monster 怪物计数器桌面版的版本变更历史，版本号遵循语义化版本规范（`feat` 升 minor、`fix` 升 patch）。
 
+## [1.8.3] - 2026-12-30
+
+### 新增与修复
+- 新增采集镜像「采集镜像绿幕底色（精细抠图推荐）」开关（`floatingCaptureMirrorGreenScreen`，默认关闭保持原 `#12141a` 深底）：开启后离屏采集镜像前端 `body` 背景切为纯绿键色 `#00FF00`，供 GameCast「绿幕精细抠图」模式完整保留黑色文字描边、平滑抗锯齿边缘与去绿边使用（完整效果需搭配 GameCast `1.0.1-beta.12` 及以上版本）。
+- 切换零闪烁设计：绿幕底色切换**只改前端 CSS 背景类**（`floating-capture-mirror-green`），完全不触碰 Win32 窗口 `style` / `exStyle` 或位置，不触发 WGC `Closed`；主进程设置保存落盘后由镜像子进程看门狗每 500ms 读取磁盘设置，变化时通过 Wails 事件 `app:capture-mirror-green-screen` 推送前端即时生效；启动初始状态经 `GetWindowMode().captureMirrorGreenScreen` 下发，前端启动即与持久化设置一致。
+- 从源头关闭采集镜像文字 ClearType 子像素抗锯齿彩边：镜像子进程专属 WebView2 启动参数新增 `--disable-lcd-text`（仅作用于 `--capture-mirror` 离屏子进程，不影响主窗口与原浮窗字体渲染），强制使用灰度抗锯齿，消除深色底上文字左青右橙的彩边根源（深底模式与绿幕模式同样受益）。
+
 ## [1.8.2] - 2026-12-30
 
 ### 修复

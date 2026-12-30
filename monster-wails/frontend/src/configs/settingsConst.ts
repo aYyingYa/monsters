@@ -18,6 +18,8 @@ export const
   CLOSE_MODAL_TITLE = "关闭 Monster 怪物计数器",
   /** 默认系统通知横幅自动收起时长（毫秒） */
   DEFAULT_NOTIFY_DURATION_MS = 800,
+  /** 镜像子进程同步绿幕底色开关的事件名（与 Go 侧 floating.go 常量一致） */
+  EVENT_CAPTURE_MIRROR_GREEN_SCREEN = "app:capture-mirror-green-screen",
   /** 请求前端弹出关闭行为确认框的事件名（与 Go 侧一致） */
   EVENT_CLOSE_REQUESTED = "app:close-requested",
   /** 快捷键切换是否在本世界后同步表单的事件名（与 Go 侧一致） */
@@ -42,6 +44,8 @@ export const
   SETTINGS_CLOSE_REMEMBER_LABEL = "记住选择",
   /** 设置页-生成采集镜像窗开关标签 */
   SETTINGS_FLOATING_CAPTURE_MIRROR_LABEL = "生成采集镜像窗（离屏不可见，供 GameCast 采集）",
+  /** 设置页-采集镜像绿幕底色开关标签 */
+  SETTINGS_FLOATING_CAPTURE_MIRROR_GREEN_LABEL = "采集镜像绿幕底色（精细抠图推荐）",
   /** 设置页-浮窗鼠标穿透开关标签 */
   SETTINGS_FLOATING_CLICK_THROUGH_LABEL = "鼠标穿透",
   /** 设置页-浮窗模式补充说明 */

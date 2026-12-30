@@ -50,17 +50,18 @@ func DefaultSettings() types.Settings {
 			types.HotkeyActionToggleWorld:      "",
 			types.HotkeyActionToggleMainWindow: "",
 		},
-		NotifyOnHotkey:        true,
-		NotifyOnTimerEnd:      true,
-		NotifyOnLimitReached:  true,
-		NotifyDurationMs:      DefaultNotifyDurationMs,
-		CloseAction:           types.CloseActionTray,
-		RememberCloseAction:   false,
-		AutoCheckUpdate:       true,
-		FloatingMode:          false,
-		FloatingCaptureMirror: false,
-		FloatingX:             -1,
-		FloatingY:             -1,
+		NotifyOnHotkey:                   true,
+		NotifyOnTimerEnd:                 true,
+		NotifyOnLimitReached:             true,
+		NotifyDurationMs:                 DefaultNotifyDurationMs,
+		CloseAction:                      types.CloseActionTray,
+		RememberCloseAction:              false,
+		AutoCheckUpdate:                  true,
+		FloatingMode:                     false,
+		FloatingCaptureMirror:            false,
+		FloatingCaptureMirrorGreenScreen: false,
+		FloatingX:                        -1,
+		FloatingY:                        -1,
 	}
 }
 
@@ -137,6 +138,7 @@ func MergeSettings(stored types.Settings) types.Settings {
 	merged.FloatingMode = stored.FloatingMode
 	merged.FloatingClickThrough = stored.FloatingClickThrough
 	merged.FloatingCaptureMirror = stored.FloatingCaptureMirror
+	merged.FloatingCaptureMirrorGreenScreen = stored.FloatingCaptureMirrorGreenScreen
 	merged.FloatingX = stored.FloatingX
 	merged.FloatingY = stored.FloatingY
 	// 兼容旧版配置：非 (-1, -1) 的历史坐标（含副屏负坐标）视为已记录位置

@@ -13,6 +13,8 @@ vi.mock("../../services/wailsBridge", () => ({
   onUpdateAvailable: vi.fn(),
   onUpdateProgress: vi.fn(),
   saveDishConfig: vi.fn(),
+  setFloatingCaptureMirror: vi.fn(),
+  setFloatingCaptureMirrorGreenScreen: vi.fn(),
 }));
 
 import {

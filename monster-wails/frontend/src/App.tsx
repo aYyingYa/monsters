@@ -9,7 +9,7 @@ import SettingsPage from "./pages/SettingsPage";
 import styles from "./App.module.less";
 import UpdateModal from "./components/UpdateModal";
 import type { WindowModeInfo } from "./types/settings";
-import { getWindowMode, onCloseRequested } from "./services/wailsBridge";
+import { getWindowMode, onCaptureMirrorGreenScreen, onCloseRequested } from "./services/wailsBridge";
 import { reportDebugLog } from "./utils/debugLogger";
 
 // #region 路由容器工具
@@ -27,6 +27,21 @@ const
       return styles.pagePane;
     }
     return `${styles.pagePane} ${styles.pageHidden}`;
+  },
+  /**
+   * 合并镜像绿幕开关到窗口模式状态（非镜像窗口或空状态原样返回）
+   * @param prev 当前窗口模式
+   * @param enabled 最新绿幕开关
+   * @returns 更新后的窗口模式
+   */
+  mergeMirrorGreenFlag = (
+    prev: WindowModeInfo | null,
+    enabled: boolean,
+  ): WindowModeInfo | null => {
+    if (prev === null || !prev.captureMirror) {
+      return prev;
+    }
+    return { ...prev, captureMirrorGreenScreen: enabled };
   },
   /**
    * 应用主组件：按进程角色渲染浮窗或主界面（hash 路由 + 底部导航布局；锄地页保活隐藏不卸载）
@@ -61,16 +76,20 @@ const
     }
   }, [path, rawPath]);
 
-  // 启动时读取窗口模式，确定渲染形态（浮窗或主界面；3 秒未返回则兜底进入主界面并记录日志）
+  // 启动时读取窗口模式并订阅绿幕开关事件（3 秒未返回则兜底进入主界面并记录日志）
   useEffect(() => {
     let settled = false;
     reportDebugLog("BOOT", "App 已挂载，开始调用 GetWindowMode");
-    const timeoutId = window.setTimeout(() => {
-      if (!settled) {
-        reportDebugLog("WARN", `GetWindowMode ${WINDOW_MODE_TIMEOUT_MS}ms 未返回，兜底按主窗口渲染`);
-        setWindowMode({ floating: false, version: "" });
-      }
-    }, WINDOW_MODE_TIMEOUT_MS);
+    const
+      timeoutId = window.setTimeout(() => {
+        if (!settled) {
+          reportDebugLog("WARN", `GetWindowMode ${WINDOW_MODE_TIMEOUT_MS}ms 未返回，兜底按主窗口渲染`);
+          setWindowMode({ floating: false, version: "" });
+        }
+      }, WINDOW_MODE_TIMEOUT_MS),
+      unsubscribeGreen = onCaptureMirrorGreenScreen((enabled) => {
+        setWindowMode((prev) => mergeMirrorGreenFlag(prev, enabled));
+      });
     getWindowMode()
       .then((mode) => {
         settled = true;
@@ -85,20 +104,24 @@ const
         setWindowMode({ floating: false, version: "" });
       });
     return (): void => {
+      unsubscribeGreen();
       window.clearTimeout(timeoutId);
     };
   }, []);
 
-  // 原浮窗与采集镜像进程共用浮窗全透明基础类，采集镜像额外叠加固定深色面板底类（覆盖回 #12141a）
+  // 原浮窗与采集镜像进程共用浮窗基础类；镜像按绿幕开关叠加 #12141a 深底或 #00FF00 绿幕底
   useEffect(() => {
     const
       floating = windowMode !== null && (windowMode.floating || Boolean(windowMode.captureMirror)),
-      mirror = windowMode !== null && Boolean(windowMode.captureMirror);
+      mirror = windowMode !== null && Boolean(windowMode.captureMirror),
+      mirrorGreen = mirror && Boolean(windowMode?.captureMirrorGreenScreen);
     document.body.classList.toggle("floating-mode", floating);
     document.body.classList.toggle("floating-capture-mirror", mirror);
+    document.body.classList.toggle("floating-capture-mirror-green", mirrorGreen);
     return (): void => {
       document.body.classList.remove("floating-mode");
       document.body.classList.remove("floating-capture-mirror");
+      document.body.classList.remove("floating-capture-mirror-green");
     };
   }, [windowMode]);
   // #endregion

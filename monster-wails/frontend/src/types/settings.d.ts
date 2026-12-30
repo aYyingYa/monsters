@@ -64,6 +64,10 @@ export interface AppSettings {
    * 是否生成采集专用离屏镜像窗口（供 GameCast 等 WGC 工具句柄采集，人眼不可见）
    */
   floatingCaptureMirror: boolean;
+  /**
+   * 采集镜像是否使用纯绿 #00FF00 键色底（可选字段，缺省按 false 处理）
+   */
+  floatingCaptureMirrorGreenScreen?: boolean;
 }
 
 /** 窗口左上角坐标（屏幕坐标） */
@@ -88,6 +92,10 @@ export interface WindowModeInfo {
    * 是否为采集专用离屏镜像窗口（渲染浮窗组件但叠加纯色面板底）
    */
   captureMirror?: boolean;
+  /**
+   * 采集镜像当前是否使用纯绿 #00FF00 键色底（可选字段，缺省按 false 处理）
+   */
+  captureMirrorGreenScreen?: boolean;
   /**
    * 应用版本号
    */

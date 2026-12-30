@@ -82,6 +82,7 @@ interface WailsAppBindings {
   GetWindowMode: () => Promise<WindowModeInfo>;
   SetFloatingMode: (enabled: boolean) => Promise<string>;
   SetFloatingCaptureMirror: (enabled: boolean) => Promise<AppSettings>;
+  SetFloatingCaptureMirrorGreenScreen: (enabled: boolean) => Promise<AppSettings>;
   SetFloatingClickThrough: (enabled: boolean) => Promise<AppSettings>;
   HideMainWindow: (remember: boolean) => Promise<void>;
   ConfirmQuit: (remember: boolean) => Promise<void>;

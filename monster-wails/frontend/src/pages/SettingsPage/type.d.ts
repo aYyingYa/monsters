@@ -48,3 +48,11 @@ export interface CaptureMirrorRowProps {
   /** 保存成功后的设置更新回调 */
   onSaved: (next: AppSettings) => void;
 }
+
+/** 采集镜像绿幕底色开关行属性 */
+export interface CaptureMirrorGreenScreenRowProps {
+  /** 当前是否开启绿幕底色 */
+  checked: boolean;
+  /** 保存成功后的设置更新回调 */
+  onSaved: (next: AppSettings) => void;
+}

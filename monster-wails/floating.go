@@ -386,23 +386,45 @@ func (a *App) SetFloatingCaptureMirror(enabled bool) (types.Settings, error) {
 	return next, nil
 }
 
+// captureMirrorGreenScreenEvent 镜像子进程向前端推送绿幕底色开关变化的 Wails 事件名（与前端 settingsConst.ts 一致）
+const captureMirrorGreenScreenEvent = "app:capture-mirror-green-screen"
+
+// SetFloatingCaptureMirrorGreenScreen 设置采集镜像是否使用纯绿 #00FF00 键色底（仅落盘与更新内存；镜像子进程看门狗 500ms 内同步给前端切样式）
+func (a *App) SetFloatingCaptureMirrorGreenScreen(enabled bool) (types.Settings, error) {
+	a.syncFloatingPositionFromDisk()
+	a.settingsMu.Lock()
+	previous := a.settings
+	a.settings.FloatingCaptureMirrorGreenScreen = enabled
+	next := a.settings
+	a.settingsMu.Unlock()
+	if err := a.store.SaveSettings(next); err != nil {
+		a.settingsMu.Lock()
+		a.settings = previous
+		a.settingsMu.Unlock()
+		return types.Settings{}, err
+	}
+	return next, nil
+}
+
 // startCaptureMirrorServices 采集镜像子进程启动：先应用隐藏态样式并停靠零像素离屏点，启动单写者门控看门狗（失败由看门狗每拍自愈重试）
 func (a *App) startCaptureMirrorServices(ctx context.Context) {
 	if err := floating.ConfigureCaptureMirrorWindow(false); err != nil {
 		logStartup("ConfigureCaptureMirrorWindow initial err: %v", err)
 	}
+	a.mirrorGreenScreen.Store(a.currentSettings().FloatingCaptureMirrorGreenScreen)
 	go a.watchCaptureMirror(ctx)
 	logStartup("startCaptureMirrorServices done")
 }
 
 // watchCaptureMirror 采集镜像单写者看门狗：独占镜像样式与位置写入（稳态隐藏、会话租约/门开期间放行 WGC），
-// 并以 500ms 节奏守护父进程存活与主进程心跳（超时退出避免孤儿离屏窗口）。
+// 并以 500ms 节奏守护父进程存活、主进程心跳与绿幕底色设置同步（超时退出避免孤儿离屏窗口）。
 func (a *App) watchCaptureMirror(ctx context.Context) {
 	ticker := time.NewTicker(captureMirrorWatchInterval)
 	defer ticker.Stop()
 	var gate *floating.CaptureMirrorGate
 	defer func() { gate.Close() }()
 	parentPID := parentProcessID(os.Args[1:])
+	lastGreenScreen := a.mirrorGreenScreen.Load()
 	tickCount := 0
 	for {
 		select {
@@ -422,6 +444,15 @@ func (a *App) watchCaptureMirror(ctx context.Context) {
 					logStartup("watchCaptureMirror: heartbeat timeout, quitting mirror")
 					quitApp(ctx)
 					return
+				}
+				// 绿幕底色只改前端 CSS 背景类，不写 Win32 样式，切换不触发 WGC Closed
+				if stored, loadErr := a.store.LoadSettings(); loadErr == nil && stored != nil {
+					nextGreen := domain.MergeSettings(*stored).FloatingCaptureMirrorGreenScreen
+					if nextGreen != lastGreenScreen {
+						lastGreenScreen = nextGreen
+						a.mirrorGreenScreen.Store(nextGreen)
+						runtime.EventsEmit(ctx, captureMirrorGreenScreenEvent, nextGreen)
+					}
 				}
 			}
 
